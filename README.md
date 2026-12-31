@@ -30,23 +30,6 @@ With Node.js 22.16+ and npm, run `npm run setup` once, then `npm start`. Both st
 
 This account lives in the database used for the walkthrough. On a fresh installation, select **Create an account** and register those details with a username and time zone. Use this public password only for local demo data.
 
-### Optional sample schedule
-
-To try the app without setting up a schedule, run the seed command once.
-
-```sh
-docker compose exec backend node --import ./src/pooler.js prisma/seed.js
-```
-
-| Sign-in field | Value |
-| --- | --- |
-| Email | `mira@example.test` |
-| Password | Copy the password printed after `Demo sign-in` in the terminal. |
-
-The seed generates a password for your installation. Running it again leaves the existing account unchanged and won't print the password again. If you've lost it, you can register another host.
-
-Mira offers a 30-minute intro call and a 45-minute design review on weekdays, 9 am–noon and 2–5 pm in Kolkata. Open [Mira's booking link](http://localhost:8080/book/mira/intro) in a private window, choose a weekday and book a call. Back in the host dashboard, open **Bookings → Upcoming**. Cancel the call and refresh the guest page to see the slot reopen.
-
 ## What's in .env?
 
 Keep your own `.env` out of Git.
