@@ -1,0 +1,141 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@layer base {
+  body {
+    font:
+      15px/1.55 "Inter Variable",
+      sans-serif;
+    color: #172e35;
+    background: #f5f8f8;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 670;
+    letter-spacing: -0.035em;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font-size: clamp(1.55rem, 4vw, 2rem);
+  }
+  h2 {
+    font-size: 1.25rem;
+  }
+  h3 {
+    font-size: 1.05rem;
+  }
+  p,
+  small {
+    color: #52666c;
+    overflow-wrap: anywhere;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  label {
+    display: grid;
+    gap: 6px;
+    font-weight: 550;
+    font-size: 14px;
+    min-width: 0;
+  }
+  input,
+  textarea,
+  select,
+  button,
+  .btn {
+    border: 1px solid #cddbdc;
+    border-radius: 9px;
+    padding: 10px 13px;
+    min-width: 0;
+    background: white;
+    font-size: 14px;
+  }
+  input,
+  textarea,
+  select {
+    width: 100%;
+    font-weight: 400;
+  }
+  button,
+  .btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  button:hover:not(:disabled),
+  .btn:hover {
+    background: #edf7f6;
+    border-color: #128078;
+  }
+  :focus-visible {
+    outline: 3px solid #37aa9c;
+    outline-offset: 2px;
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  form {
+    display: grid;
+    gap: 18px;
+  }
+}
+.primary,
+button.primary:hover:not(:disabled) {
+  background: #06695f;
+  color: white;
+  border-color: #06695f;
+}
+.primary:hover {
+  filter: brightness(0.92);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 23px;
+  font-weight: 730;
+  letter-spacing: -0.055em;
+}
+.brand svg {
+  background: #06695f;
+  color: white;
+  width: 35px;
+  height: 35px;
+  padding: 7px;
+  border-radius: 11px;
+}
+.panel {
+  background: white;
+  border: 1px solid #dae4e5;
+  border-radius: 16px;
+  box-shadow: 0 3px 10px #10353605;
+  padding: clamp(16px, 3vw, 28px);
+  min-width: 0;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: #085e55;
+  background: #e2f5ef;
+  border-radius: 20px;
+  padding: 4px 10px;
+}
+.soft {
+  color: #07685e;
+  background: #e8f6f4;
+  border-color: transparent;
+}
