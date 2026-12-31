@@ -60,6 +60,13 @@ export default function Book() {
                     {event.duration} minutes
                   </span>
                   <p className="whitespace-pre-wrap">{event.description}</p>
+                  {event.fromDate && (
+                    <p className="text-sm">
+                      Booking dates in {event.hostZone}
+                      <br />
+                      {event.fromDate} – {event.toDate}
+                    </p>
+                  )}
                   {!choice && (
                     <Zone
                       value={timezone}
@@ -124,7 +131,10 @@ export default function Book() {
                     </div>
                   </form>
                 ) : (
-                  <Calendar {...{ date, setDate, timezone, url, choose }} />
+                  <Calendar
+                    event={event}
+                    {...{ date, setDate, timezone, url, choose }}
+                  />
                 )}
               </div>
             )

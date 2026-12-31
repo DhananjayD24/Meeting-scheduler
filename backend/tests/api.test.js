@@ -15,7 +15,13 @@ const registration = (username) => ({
   password,
 });
 const link = "/api/book/alex/";
-const event = { title: "Intro", slug: "intro", duration: 30 };
+const event = {
+  fromDate: date,
+  toDate: date,
+  title: "Intro",
+  slug: "intro",
+  duration: 30,
+};
 const hours = [{ weekday: 1, start: 600, end: 720 }];
 beforeAll(async () => {
   const key = randomUUID();
@@ -84,6 +90,36 @@ afterAll(async () => {
   await db?.$disconnect();
   if (container) docker("stop", "-t", "1", container);
 }, 30000);
+it("requires an ordered date range", async () => {
+  for (const fromDate of [undefined, "2099-01-01", "2030-02-30"]) {
+    await api
+      .post("/api/events")
+      .set("Authorization", a)
+      .send({ ...event, slug: "invalid", fromDate })
+      .expect(400);
+  }
+});
+it("blocks out-of-window slots and forged bookings on otherwise open Mondays", async () => {
+  for (const weeks of [-1, 1]) {
+    const day = DateTime.fromISO(date, { zone: "utc" })
+      .plus({ weeks })
+      .toISODate();
+    const response = await api
+      .get(link + "intro/slots")
+      .query({ date: day, timezone: "UTC" })
+      .expect(200);
+    expect(response.body).toEqual([]);
+    await api
+      .post(link + "intro/bookings")
+      .send({
+        name: "Guest",
+        email: "guest@example.test",
+        timezone: "UTC",
+        start: day + "T10:00:00Z",
+      })
+      .expect(409);
+  }
+});
 it("requires authentication", async () => {
   await api.get("/api/events").expect(401);
 });

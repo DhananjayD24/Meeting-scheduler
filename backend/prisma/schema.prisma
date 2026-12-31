@@ -31,6 +31,8 @@ model Availability {
 }
 
 model EventType {
+  fromDate    DateTime? @db.Date
+  toDate      DateTime? @db.Date
   id          Int       @id @default(autoincrement())
   hostId      Int
   host        User      @relation(fields: [hostId], references: [id])

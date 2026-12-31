@@ -5,6 +5,8 @@ import { api, useRead, useSave } from "../api";
 import { useAuth } from "../auth";
 import { State } from "../ui";
 const blank = {
+  fromDate: "",
+  toDate: "",
   title: "",
   slug: "",
   duration: 30,
@@ -16,11 +18,11 @@ export default function Events() {
   const events = useRead("/events");
   const [edit, set] = useState(null);
   const save = useSave(
-    ({ title, slug, duration, description, active, id }) =>
+    ({ title, slug, duration, description, active, id, fromDate, toDate }) =>
       api.request({
         url: id ? "/events/" + id : "/events",
         method: id ? "put" : "post",
-        data: { title, slug, duration, description, active },
+        data: { title, slug, duration, description, active, fromDate, toDate },
       }),
     () => {
       set(null);
@@ -96,6 +98,36 @@ export default function Events() {
               ))}
             </select>
           </label>
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 font-semibold">Booking dates</legend>
+            <small>
+              Slots follow your weekly hours in {user.timezone}. Both dates are
+              included.
+            </small>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>
+                From date
+                <input
+                  required
+                  type="date"
+                  max="9998-12-31"
+                  value={edit.fromDate}
+                  onChange={(e) => set({ ...edit, fromDate: e.target.value })}
+                />
+              </label>
+              <label>
+                To date
+                <input
+                  required
+                  type="date"
+                  min={edit.fromDate}
+                  max="9998-12-31"
+                  value={edit.toDate}
+                  onChange={(e) => set({ ...edit, toDate: e.target.value })}
+                />
+              </label>
+            </div>
+          </fieldset>
           <label className="row">
             <input
               className="w-auto"
@@ -137,6 +169,15 @@ export default function Events() {
                   </div>
                   <h2>{r.title}</h2>
                   <p>{r.description}</p>
+                  <small>
+                    {r.fromDate
+                      ? r.fromDate.slice(0, 10) +
+                        " – " +
+                        r.toDate.slice(0, 10) +
+                        " · " +
+                        user.timezone
+                      : "No date limit"}
+                  </small>
                   <div className="row border-t border-gray-100 pt-4">
                     {r.active && (
                       <>
@@ -157,7 +198,11 @@ export default function Events() {
                     )}
                     <button
                       onClick={() => {
-                        set(r);
+                        set({
+                          ...r,
+                          fromDate: r.fromDate?.slice(0, 10) ?? "",
+                          toDate: r.toDate?.slice(0, 10) ?? "",
+                        });
                         window.scrollTo(0, 0);
                       }}
                     >

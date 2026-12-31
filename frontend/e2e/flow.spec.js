@@ -51,12 +51,15 @@ test("host shares a link, guest books, stale guest recovers and cancellation res
     await click("New meeting type");
     await host.getByLabel("Title").fill("Intro");
     await host.getByLabel("Link slug").fill("intro");
+    const monday = DateTime.utc().startOf("week").plus({ weeks: 1 });
+    await host.getByLabel("From date").fill(monday.toISODate());
+    await host.getByLabel("To date").fill(monday.toISODate());
     await click("Save meeting type");
     await click("Copy link");
     await expect(host.getByText("Link copied")).toBeVisible();
     const link = await host.evaluate(() => navigator.clipboard.readText());
     expect(link).toBe(url + "/book/host/intro");
-    const monday = DateTime.utc().startOf("week").plus({ weeks: 1 });
+
     const guests = [];
     for (const width of [390, 1280]) {
       const page = await browser.newPage({
@@ -66,8 +69,8 @@ test("host shares a link, guest books, stale guest recovers and cancellation res
       guests.push(page);
       await page.goto(link);
       await page.getByLabel("Time zone").selectOption("Asia/Kolkata");
-      if (monday.month !== DateTime.now().setZone("Asia/Kolkata").month)
-        await click("Next month", page);
+      await expect(button(page, "Next month")).toBeDisabled();
+      await expect(button(page, "Previous month")).toBeDisabled();
       await click(monday.toISODate(), page);
       await page
         .getByRole("button", { name: /2:30 PM/ })

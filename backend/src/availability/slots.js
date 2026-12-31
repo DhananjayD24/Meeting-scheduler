@@ -10,7 +10,7 @@ export function dayRange(date, zone) {
   return [start.toMillis(), midnight(start.plus({ days: 1 })).toMillis()];
 }
 export function slots(
-  { host, duration },
+  { host, duration, fromDate, toDate },
   [from, to],
   busy = [],
   now = Date.now(),
@@ -19,6 +19,17 @@ export function slots(
   let day = midnight(DateTime.fromMillis(from, { zone: host.timezone }));
   while (+day < to) {
     const next = midnight(day.plus({ days: 1 }));
+    // PostgreSQL DATE values arrive from Prisma as midnight UTC.
+    // Compare calendar labels, never the host's UTC offset.
+    const label = day.toISODate();
+    if (
+      fromDate &&
+      (label < fromDate.toISOString().slice(0, 10) ||
+        label > toDate.toISOString().slice(0, 10))
+    ) {
+      day = next;
+      continue;
+    }
     const rules = host.hours.filter((r) => r.weekday === day.weekday);
     // Group consecutive real minutes by wall-clock rule. A repeated hour can
     // produce two distinct starts and a skipped hour contributes no minutes.

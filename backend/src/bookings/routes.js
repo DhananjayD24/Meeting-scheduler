@@ -17,11 +17,17 @@ const query = z.object({
 });
 export const guest = Router({ mergeParams: true });
 guest.get("/", async (req, res) => {
-  const { title, description, duration, host } = await resolveEvent(
-    db,
-    req.params,
-  );
-  res.json({ title, description, duration, username: host.username });
+  const { title, description, duration, host, fromDate, toDate } =
+    await resolveEvent(db, req.params);
+  res.json({
+    title,
+    description,
+    duration,
+    username: host.username,
+    hostZone: host.timezone,
+    fromDate: fromDate?.toISOString().slice(0, 10),
+    toDate: toDate?.toISOString().slice(0, 10),
+  });
 });
 guest.get("/slots", async (req, res) => {
   const { date, timezone } = query.parse(req.query);

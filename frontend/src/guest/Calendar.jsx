@@ -2,15 +2,38 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DateTime } from "luxon";
 import { State } from "../ui";
 import { useRead } from "../api";
-export default function Calendar({ date, setDate, timezone, url, choose }) {
-  const selected = DateTime.fromISO(date, { zone: timezone });
+export default function Calendar({
+  event,
+  date: requested,
+  setDate,
+  timezone,
+  url,
+  choose,
+}) {
+  const hostDate = (d) => DateTime.fromISO(d, { zone: event.hostZone });
+  const start = event.fromDate
+    ? hostDate(event.fromDate).setZone(timezone).startOf("day")
+    : null;
+  const end = event.toDate
+    ? hostDate(event.toDate).endOf("day").setZone(timezone)
+    : null;
   const today = DateTime.now().setZone(timezone).startOf("day");
+  const earliest = start ? DateTime.max(start, today) : today;
+  const expired = end && end < DateTime.now();
+  const candidate = DateTime.max(
+    earliest,
+    DateTime.fromISO(requested, { zone: timezone }),
+  );
+  const selected = end ? DateTime.min(candidate, end) : candidate;
+  const date = selected.toISODate();
   const first = selected.startOf("month");
   const query = useRead(
     url + "/slots",
     { date, timezone },
-    { refetchInterval: 30000 },
+    { refetchInterval: 30000, enabled: !expired },
   );
+  if (expired)
+    return <p role="status">The booking period for this meeting has ended.</p>;
   const clock = (t) => DateTime.fromISO(t, { zone: timezone });
   return (
     <>
@@ -19,10 +42,10 @@ export default function Calendar({ date, setDate, timezone, url, choose }) {
         <div className="row justify-between">
           <button
             aria-label="Previous month"
-            disabled={first <= today}
+            disabled={first <= earliest}
             onClick={() =>
               setDate(
-                DateTime.max(today, first.minus({ months: 1 })).toISODate(),
+                DateTime.max(earliest, first.minus({ months: 1 })).toISODate(),
               )
             }
           >
@@ -31,6 +54,7 @@ export default function Calendar({ date, setDate, timezone, url, choose }) {
           <strong aria-live="polite">{first.toFormat("LLLL yyyy")}</strong>
           <button
             aria-label="Next month"
+            disabled={!!end && first.plus({ months: 1 }) > end}
             onClick={() => setDate(first.plus({ months: 1 }).toISODate())}
           >
             <ChevronRight />
@@ -44,19 +68,20 @@ export default function Calendar({ date, setDate, timezone, url, choose }) {
           ))}
           {Array.from({ length: first.daysInMonth }, (_, i) => {
             const d = first.plus({ days: i }),
-              key = d.toISODate();
+              key = d.toISODate(),
+              closed = d < earliest || (!!end && d > end);
             return (
               <button
                 key={key}
                 style={i ? {} : { gridColumnStart: first.weekday }}
                 className={
                   "aspect-square rounded-full border-0 p-0 " +
-                  (date === key ? "primary" : d < today ? "" : "soft") +
+                  (date === key ? "primary" : closed ? "" : "soft") +
                   (+d === +today ? " underline underline-offset-4" : "")
                 }
                 aria-label={key}
                 aria-pressed={date === key}
-                disabled={d < today}
+                disabled={closed}
                 onClick={() => setDate(key)}
               >
                 {i + 1}
