@@ -1,25 +1,57 @@
 # Meet Scheduler
 
-## Start with Docker and Supabase
+[Open the live app](https://frontend-indol-chi-26.vercel.app/) · [Check API health](https://frontend-indol-chi-26.vercel.app/api/health)
 
-Start Docker Desktop and run this from the repository root if your Supabase connection is already in `.env`.
+Hosts share meeting links with their own dates, weekly hours and durations. Guests choose a time in their own time zone and book without an account.
+
+## Run locally with Docker
+
+**A Supabase PostgreSQL connection string is required to run the app locally.** Docker starts the frontend and backend only. There is no local database fallback. To try the hosted app, use the link above and skip the local setup.
+
+### First-time setup
+
+1. Start Docker Desktop and open a terminal in the repository root.
+2. If you don't already have a `.env` file, copy `.env.example` to `.env` with `cp .env.example .env` or `Copy-Item .env.example .env` in PowerShell.
+3. Open your Supabase project, click **Connect** and select **Session pooler** on port **5432**. Copy the PostgreSQL connection string into `DATABASE_URL` in the root `.env`. Replace the password placeholder with your URL-encoded database password.
+
+Your `.env` should follow this format. Replace the example values with the ones from your project.
+
+```dotenv
+DATABASE_URL="postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres"
+SUPABASE_POOLER_HOST=
+JWT_SECRET=
+```
+
+Use the database connection string. The Supabase project web address, API keys and transaction pooler on port 6543 won't work here. Keep the connection string out of Git and the frontend.
+
+**For a new, empty Supabase database**, run the following once to create the tables and booking constraints. Skip this step if the project already has the current migrations.
+
+```sh
+docker compose run --rm --build backend node --import ./src/pooler.js node_modules/prisma/build/index.js migrate deploy
+```
+
+### Start the app
+
+For the first run or after code changes, use
 
 ```sh
 docker compose up -d --build --wait
 ```
 
-Open [Meet Scheduler](http://localhost:8080). Docker runs the frontend and API only. The backend reads the root `.env` directly, so a terminal-level `DATABASE_URL` cannot override the project connection. Both Docker and `npm start` use Supabase. Changes affect the live app if it uses the same project.
+Open [Meet Scheduler](http://localhost:8080) or check [local API health](http://localhost:8080/api/health). A healthy API returns `{"ok":true}`.
 
-### First-time setup
+If the images are already built, start without rebuilding.
 
-1. Copy `.env.example` to `.env` if you don't already have one.
-2. In Supabase Connect, copy the **Session pooler** PostgreSQL URL on port 5432 into `DATABASE_URL`. Alternatively, use your direct URL and set `SUPABASE_POOLER_HOST` to the session pooler hostname. Use a URL-encoded database password.
-3. Only for a new, empty project, run `docker compose run --rm --build backend node --import ./src/pooler.js node_modules/prisma/build/index.js migrate deploy`. Startup does not change the schema or seed a shared database.
-4. Run the startup command above. Use `docker compose down` to stop the app and `docker compose up -d --wait` to restart without rebuilding.
+```sh
+docker compose up -d --wait
+```
+
+Stop the app with `docker compose down`. Accounts and bookings remain in Supabase. If you connect to the deployed project's database, local edits affect live data.
 
 ### Without Docker
 
-With Node.js 22.16+ and npm, run `npm run setup` once, then `npm start`. Both startup methods use port 8080, so stop one before starting the other. The native server uses a fresh signing key on each restart.
+The same `DATABASE_URL` is required. With Node.js 22.16+ and npm, run `npm run setup` once. For a new database, apply migrations with `node --env-file=.env backend/node_modules/prisma/build/index.js migrate deploy --schema=backend/prisma/schema.prisma`. Then run `npm start`. Stop Docker first because both modes use port 8080.
+
 
 ## Demo host
 
@@ -30,26 +62,23 @@ With Node.js 22.16+ and npm, run `npm run setup` once, then `npm start`. Both st
 
 This account lives in the database used for the walkthrough. On a fresh installation, select **Create an account** and register those details with a username and time zone. Use this public password only for local demo data.
 
-## What's in .env?
+## Environment variables
 
-Keep your own `.env` out of Git.
+| Variable | Required? | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | **Yes** | Supabase PostgreSQL connection string. The session pooler URL on port 5432 works with both local startup methods. |
+| `SUPABASE_POOLER_HOST` | Only for Docker with a direct URL | If `DATABASE_URL` uses `db.PROJECT_REF.supabase.co`, supply the session pooler hostname so Docker can connect over IPv4. Leave blank with the full session pooler URL. |
+| `JWT_SECRET` | Optional locally | Docker generates a signing key on startup when blank. Set a random value of at least 32 characters to keep sessions through Docker restarts. Native `npm start` generates a new key each time. |
+| `PORT` | No | Compose fixes the internal API port at 4000. Both local modes serve the app on port 8080. |
 
-| Variable | What it does |
-| --- | --- |
-| `JWT_SECRET` | Signs host login tokens. Leave it blank for Docker to generate a key at startup. Set a random value of at least 32 characters to keep sessions valid across restarts. A shorter value stops the API from starting. |
-| `DATABASE_URL` | Supabase PostgreSQL connection used by Docker and Node. |
-| `SUPABASE_POOLER_HOST` | Session pooler hostname for Docker when using a direct URL. |
-| `PORT` | Express listens on 4000 inside Docker. Open the app on port 8080. |
+Docker reads the root `.env` directly. If the backend fails to start, check `docker compose ps -a` and `docker compose logs --tail 40 backend`. Verify that the connection string uses the correct project, password and port before retrying.
 
-If startup fails, run `docker compose ps -a` and `docker compose logs --tail 40 backend`.
+## Deployment
 
-The API accepts browser requests from any origin. Separate frontends can use `http://localhost:8080/api` on the same machine. Send the host JWT in the `Authorization: Bearer <token>` header. Cross-origin cookies are disabled.
+The hosted frontend runs on Vercel. Its [routing configuration](frontend/vercel.json) forwards `/api/*` to the [Express API on Render](https://meeting-scheduler-sel7.onrender.com/api/health). The API connects to Supabase through Prisma. When the page opens, the browser calls `/api/health` in the background.
 
-### Hosting the frontend separately
+For a separate deployment, set the Vercel project root to `frontend` and change the proxy destination to your own backend. Leave `VITE_API_URL` unset when using the proxy. For a standalone frontend without a proxy, set it to your public API address at build time and redeploy.
 
-For this Vercel deployment, use `frontend` as the project root. The [routing configuration](frontend/vercel.json) forwards `/api/*` to the Express service on Render and serves React for direct dashboard and booking links. Leave `VITE_API_URL` unset to use that proxy. If you fork the project, change the proxy destination to your own API before deploying.
-
-With Docker Compose, leave `VITE_API_URL` unset. The frontend uses the built-in `/api` proxy. For a standalone Vite deployment, set `VITE_API_URL` in the frontend build environment to the public backend address, for example `https://api.example.com/api`, then rebuild and redeploy the frontend. The health check and sign-in use the same address. Verify that `/api/health` returns JSON from the API. An HTML page there means the request reached a website fallback.
 
 ## Tech stack
 
@@ -67,7 +96,7 @@ With Docker Compose, leave `VITE_API_URL` unset. The frontend uses the built-in 
 
 ## Architecture
 
-The frontend and backend run in two containers. Supabase hosts PostgreSQL. The backend is a modular monolith. One application handles sign-in, host settings, meeting links and bookings, and stores the data in PostgreSQL.
+Docker runs the frontend and backend in two containers locally. The hosted version uses Vercel and Render. Both setups use Supabase PostgreSQL. The backend is a modular monolith. One application handles sign-in, host settings, meeting links and bookings, and stores the data in PostgreSQL.
 
 Each link has its own date range and weekly hours. New links default to Monday through Friday, 11 am to 6 pm in the host's time zone, with weekends off. Hosts can change these hours or add multiple intervals per day. Editing a schedule leaves confirmed bookings in place.
 
@@ -83,10 +112,10 @@ flowchart TD
         S[Host session] -->|Signed token| A[API client]
         Q <-->|Requests and results| A
     end
-    A <-->|HTTP on port 8080| N[Web server]
+    A <-->|Requests and responses| N[Local web server or Vercel]
     N -.->|Serve the app| Browser
     N <-->|API requests and responses| X
-    subgraph API["Backend"]
+    subgraph API["Express API · Docker locally or Render online"]
         X[Request checks] --> R{Route}
         R -->|Auth rate limit| L[Register, login and logout]
         R -->|Check host session| P[Host routes]
