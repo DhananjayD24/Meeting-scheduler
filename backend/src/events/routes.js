@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { db, slug, id, fail } from "../core.js";
+import { db, slug, id, fail, meetingUrl } from "../core.js";
 import { hours, defaultHours } from "../availability/schema.js";
 const include = {
   hours: {
@@ -15,6 +15,7 @@ const date = z.iso
 const event = z
   .strictObject({
     hours: hours.optional(),
+    meetingUrl: meetingUrl.nullish(),
     fromDate: date,
     toDate: date,
     title: z.string().trim().min(1).max(100),

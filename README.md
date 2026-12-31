@@ -24,7 +24,7 @@ JWT_SECRET=
 
 Use the database connection string. The Supabase project web address, API keys and transaction pooler on port 6543 won't work here. Keep the connection string out of Git and the frontend.
 
-**For a new, empty Supabase database**, run the following once to create the tables and booking constraints. Skip this step if the project already has the current migrations.
+For a new Supabase project or an upgrade, run the following to apply pending migrations. The meeting link feature requires migration `005_meeting_url`.
 
 ```sh
 docker compose run --rm --build backend node --import ./src/pooler.js node_modules/prisma/build/index.js migrate deploy
@@ -61,6 +61,15 @@ The same `DATABASE_URL` is required. With Node.js 22.16+ and npm, run `npm run s
 | Password | `12345678` |
 
 This account lives in the database used for the walkthrough. On a fresh installation, select **Create an account** and register those details with a username and time zone. Use this public password only for local demo data.
+
+## Sharing the booking page and meeting room
+
+1. In **Meeting types**, create or edit a meeting type. Paste an existing HTTPS room URL into **Meeting link**. Use a reusable room only if every guest booking this type should receive the same URL.
+2. Select **Copy booking link** and send that page to guests. They can pick a time without seeing the room URL.
+3. After a successful booking, the confirmation screen shows the room address, **Join meeting** and **Copy meeting link**. Guests should save it before leaving. The app does not send email.
+4. The host can join or copy the room from **Bookings → Upcoming**. For separate rooms, leave the meeting type's URL empty and use **Add meeting link** on each upcoming booking. Send that link to the guest manually.
+
+Each booking keeps the link it had at confirmation. Editing the meeting type affects future reservations only. The scheduler does not generate video rooms.
 
 ## Environment variables
 
@@ -174,7 +183,7 @@ sequenceDiagram
     API->>API: Regenerate slots and verify selected start
     API->>DB: Insert confirmed booking and commit
     DB-->>API: Booking saved and host lock released
-    API-->>A: 201 with confirmation details
+    API-->>A: 201 with confirmation and optional meeting link
     DB-->>API: Second transaction acquires the host lock
     API->>DB: Read updated bookings
     API->>API: Requested start now overlaps
@@ -214,6 +223,7 @@ erDiagram
         int id PK
         int hostId FK
         string title
+        string meetingUrl
         string slug
         string description
         int duration
@@ -226,6 +236,7 @@ erDiagram
         int hostId FK
         int eventId FK
         string title
+        string meetingUrl
         string name
         string email
         string timezone

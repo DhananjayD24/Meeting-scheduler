@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE "EventType" ADD COLUMN "meetingUrl" TEXT;
+ALTER TABLE "Booking" ADD COLUMN "meetingUrl" TEXT;
+COMMIT;

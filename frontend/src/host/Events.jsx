@@ -5,7 +5,9 @@ import { api, useRead, useSave } from "../api";
 import { useAuth } from "../auth";
 import { State } from "../ui";
 import { Hours, defaultHours } from "./Hours";
+import { MeetingField } from "../MeetingLink";
 const blank = {
+  meetingUrl: "",
   fromDate: "",
   toDate: "",
   title: "",
@@ -20,6 +22,7 @@ export default function Events() {
   const [edit, set] = useState(null);
   const save = useSave(
     ({
+      meetingUrl,
       title,
       slug,
       duration,
@@ -34,6 +37,7 @@ export default function Events() {
         url: id ? "/events/" + id : "/events",
         method: id ? "put" : "post",
         data: {
+          meetingUrl: meetingUrl?.trim() || null,
           title,
           slug,
           duration,
@@ -100,6 +104,10 @@ export default function Events() {
             />
             <small className="break-all">{url(edit.slug)}</small>
           </label>
+          <MeetingField
+            value={edit.meetingUrl}
+            onChange={(meetingUrl) => set({ ...edit, meetingUrl })}
+          />
           <label>
             Description
             <textarea
@@ -193,6 +201,11 @@ export default function Events() {
                   </div>
                   <h2>{r.title}</h2>
                   <p>{r.description}</p>
+                  <small className="break-all">
+                    {r.meetingUrl
+                      ? "Meeting link: " + r.meetingUrl
+                      : "No meeting link set"}
+                  </small>
                   <small>
                     {r.fromDate
                       ? r.fromDate.slice(0, 10) +
@@ -207,7 +220,7 @@ export default function Events() {
                       <>
                         <button className="soft" onClick={() => copy(r.slug)}>
                           <Copy />
-                          Copy link
+                          Copy booking link
                         </button>
                         <a
                           className="btn"

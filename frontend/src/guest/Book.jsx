@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Clock, CheckCircle2 } from "lucide-react";
 import { api, useRead, useSave, cache } from "../api";
 import { Brand, State, Zone, local, stamp } from "../ui";
+import { MeetingLink } from "../MeetingLink";
 import Calendar from "./Calendar";
 export default function Book() {
   const { username, slug } = useParams();
@@ -41,6 +42,14 @@ export default function Book() {
                 </h2>
                 <p>{stamp(save.data, timezone)}</p>
                 <p>{timezone}</p>
+                {save.data.meetingUrl ? (
+                  <MeetingLink url={save.data.meetingUrl} />
+                ) : (
+                  <p>
+                    No online meeting link was provided. Contact the host for
+                    joining details.
+                  </p>
+                )}
                 <small>
                   Save these details before leaving. No email will be sent.
                 </small>

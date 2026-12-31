@@ -6,6 +6,7 @@ import { useAuth } from "../auth";
 import { State, Brand, stamp } from "../ui";
 import { api, useSave, useRead, cache } from "../api";
 import { Settings } from "./Hours";
+import { BookingLink } from "../MeetingLink";
 import Events from "./Events";
 const pages = [
   ["events", "Meeting types", Layers, Events],
@@ -97,6 +98,7 @@ function Bookings() {
                 <p>
                   {r.name} · {r.email}
                 </p>
+                {period === "upcoming" && <BookingLink booking={r} />}
                 {period === "upcoming" && (
                   <button
                     disabled={cancel.isPending}

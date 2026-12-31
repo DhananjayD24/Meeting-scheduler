@@ -37,8 +37,15 @@ export async function book(params, { start, timezone, name, email }) {
           hostId: event.hostId,
           eventId: event.id,
           title: event.title,
+          meetingUrl: event.meetingUrl,
         },
-        select: { title: true, start: true, end: true, timezone: true },
+        select: {
+          meetingUrl: true,
+          title: true,
+          start: true,
+          end: true,
+          timezone: true,
+        },
       });
     })
     .catch((e) => {

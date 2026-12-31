@@ -16,6 +16,23 @@ export const zone = z
   .string()
   .max(80)
   .refine((v) => IANAZone.isValidZone(v), "Choose a valid IANA timezone");
+export const meetingUrl = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (
+        /^https:\/\//i.test(value) &&
+        url.protocol === "https:" &&
+        !url.username &&
+        !url.password
+      );
+    } catch {
+      return false;
+    }
+  }, "Enter a valid HTTPS meeting link without embedded credentials.");
 export const email = z.string().trim().toLowerCase().email().max(254);
 export const slug = z
   .string()

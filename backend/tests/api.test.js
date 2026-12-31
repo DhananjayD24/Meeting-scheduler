@@ -244,6 +244,77 @@ it("admits just one overlapping request across types and releases it on cancella
   await reserve("intro", original[1].start).expect(201);
   await reserve("intro", original[2].start).expect(201);
 });
+it("keeps meeting links private until confirmation and snapshots the booked URL", async () => {
+  const meetingUrl = "https://meet.example.test/team?room=12";
+  const fields = {
+    ...event,
+    slug: "video",
+    meetingUrl,
+    hours: [{ weekday: 1, start: 960, end: 1020 }],
+  };
+  const create = (body) =>
+    api.post("/api/events").set("Authorization", a).send(body);
+  for (const invalid of [
+    "javascript:alert(1)",
+    "http://unsafe.test",
+    "https://user:pass@example.test",
+  ])
+    await create({ ...fields, meetingUrl: invalid }).expect(400);
+  const created = await create(fields).expect(201);
+  expect((await api.get(link + "video").expect(200)).body).not.toHaveProperty(
+    "meetingUrl",
+  );
+  const guest = {
+    name: "Sam",
+    email: "sam@example.test",
+    timezone: "UTC",
+    start: date + "T16:00:00Z",
+  };
+  await api
+    .post(link + "video/bookings")
+    .send({ ...guest, meetingUrl })
+    .expect(400);
+  expect(
+    (
+      await api
+        .post(link + "video/bookings")
+        .send(guest)
+        .expect(201)
+    ).body.meetingUrl,
+  ).toBe(meetingUrl);
+  await api
+    .put("/api/events/" + created.body.id)
+    .set("Authorization", a)
+    .send({ ...fields, meetingUrl: null })
+    .expect(200);
+  const list = async () =>
+    (await api.get("/api/bookings").set("Authorization", a).expect(200)).body;
+  expect(
+    (await list()).find((r) => r.start === date + "T16:00:00.000Z").meetingUrl,
+  ).toBe(meetingUrl);
+  const later = await api
+    .post(link + "video/bookings")
+    .send({ ...guest, start: date + "T16:30:00Z" })
+    .expect(201);
+  expect(later.body.meetingUrl).toBeNull();
+  const row = (await list()).find((r) => r.start === later.body.start);
+  const path = "/api/bookings/" + row.id + "/meeting-link";
+  await api
+    .patch(path)
+    .set("Authorization", b)
+    .send({ meetingUrl })
+    .expect(404);
+  await api
+    .patch(path)
+    .set("Authorization", a)
+    .send({ meetingUrl })
+    .expect(200);
+  await api
+    .patch(path)
+    .set("Authorization", a)
+    .send({ meetingUrl })
+    .expect(404);
+});
 it("revokes a signed token after logout", async () => {
   await api.post("/api/auth/logout").set("Authorization", b).expect(204);
   await api.get("/api/me").set("Authorization", b).expect(401);

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { db, email, id, zone } from "../core.js";
+import { db, email, id, zone, meetingUrl } from "../core.js";
 import { resolveEvent } from "../events/routes.js";
 import { available, book } from "./service.js";
 const request = z.strictObject({
@@ -64,6 +64,21 @@ bookings.get("/", async (req, res) => {
       ],
       take: 10,
       skip: (page - 1) * 10,
+    }),
+  );
+});
+bookings.patch("/:id/meeting-link", async (req, res) => {
+  const data = z.strictObject({ meetingUrl }).parse(req.body);
+  res.json(
+    await db.booking.update({
+      where: {
+        id: id.parse(req.params.id),
+        hostId: req.user.id,
+        status: "CONFIRMED",
+        end: { gt: new Date() },
+        meetingUrl: null,
+      },
+      data,
     }),
   );
 });

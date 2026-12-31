@@ -30,6 +30,7 @@ model Availability {
 }
 
 model EventType {
+  meetingUrl  String?
   hours       Availability[]
   fromDate    DateTime?      @db.Date
   toDate      DateTime?      @db.Date
@@ -53,18 +54,19 @@ enum Status {
 }
 
 model Booking {
-  id        Int       @id @default(autoincrement())
-  hostId    Int
-  eventId   Int
-  event     EventType @relation(fields: [hostId, eventId], references: [hostId, id])
-  title     String
-  name      String
-  email     String
-  timezone  String
-  start     DateTime  @db.Timestamptz
-  end       DateTime  @db.Timestamptz
-  status    Status    @default(CONFIRMED)
-  createdAt DateTime  @default(now()) @db.Timestamptz
+  meetingUrl String?
+  id         Int       @id @default(autoincrement())
+  hostId     Int
+  eventId    Int
+  event      EventType @relation(fields: [hostId, eventId], references: [hostId, id])
+  title      String
+  name       String
+  email      String
+  timezone   String
+  start      DateTime  @db.Timestamptz
+  end        DateTime  @db.Timestamptz
+  status     Status    @default(CONFIRMED)
+  createdAt  DateTime  @default(now()) @db.Timestamptz
 
   @@index([hostId, start])
 }
