@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
-import { db, env, errors } from "./core.js";
+import { db, errors } from "./core.js";
 import { auth } from "./auth/routes.js";
 import { protect } from "./auth/service.js";
 import { users } from "./users/routes.js";
@@ -13,7 +13,7 @@ export const app = express();
 if (process.env.PROXY === "1") app.set("trust proxy", 1);
 app.use(
   helmet(),
-  cors({ origin: env.ORIGIN }),
+  cors({ origin: "*", credentials: false }),
   express.json({ limit: "32kb" }),
   (req, res, next) => {
     res.set("Cache-Control", "no-store");

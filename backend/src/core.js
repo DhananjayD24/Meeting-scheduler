@@ -8,7 +8,6 @@ export const env = z
       .url()
       .regex(/^postgres(ql)?:/),
     JWT_SECRET: z.string().min(32),
-    ORIGIN: z.string().url(),
     PORT: z.coerce.number().int().positive().default(4000),
   })
   .parse(process.env);

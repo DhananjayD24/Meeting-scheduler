@@ -56,11 +56,12 @@ The defaults work for local Docker use. Keep your own `.env` out of Git.
 | Variable | What it does |
 | --- | --- |
 | `JWT_SECRET` | Signs host login tokens. Leave it blank for Docker to generate a key at startup. Set a random value of at least 32 characters to keep sessions valid across restarts. A shorter value stops the API from starting. |
-| `ORIGIN` | Browser origin allowed by the API. Defaults to `http://localhost:8080`. |
 | `DATABASE_URL` | Prisma's PostgreSQL connection string. Compose supplies the internal address for the `meet_scheduler` database, so leave this blank. |
 | `PORT` | Express listens on 4000 inside Docker. Open the app on port 8080. |
 
 If startup fails, run `docker compose ps -a` and `docker compose logs --tail 40 backend`.
+
+The API accepts browser requests from any origin. Separate frontends can use `http://localhost:8080/api` on the same machine. Send the host JWT in the `Authorization: Bearer <token>` header. Cross-origin cookies are disabled.
 
 ## Tech stack
 

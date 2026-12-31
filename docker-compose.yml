@@ -28,7 +28,6 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres@db:5432/meet_scheduler
       JWT_SECRET: ${JWT_SECRET:-}
-      ORIGIN: ${ORIGIN:-http://localhost:8080}
       PROXY: "1"
       NODE_ENV: production
     command: ["sh", "-ec", "export JWT_SECRET=$${JWT_SECRET:-$$(openssl rand -hex 32)}; npx prisma migrate deploy; exec node src/server.js"]

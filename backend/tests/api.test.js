@@ -43,7 +43,6 @@ beforeAll(async () => {
   process.env.DATABASE_URL =
     "postgresql://postgres:" + key + "@127.0.0.1:" + port + "/scheduler_test";
   process.env.JWT_SECRET = randomUUID();
-  process.env.ORIGIN = "http://localhost:5173";
   for (let i = 0; i < 60; i++) {
     if (
       docker("inspect", "--format", "{{.State.Running}}", container) !== "true"
@@ -248,4 +247,32 @@ it("admits just one overlapping request across types and releases it on cancella
 it("revokes a signed token after logout", async () => {
   await api.post("/api/auth/logout").set("Authorization", b).expect(204);
   await api.get("/api/me").set("Authorization", b).expect(401);
+});
+
+it("allows cross-origin bearer requests without bypassing host authentication", async () => {
+  for (const origin of ["https://client.example", "http://localhost:5173"]) {
+    const preflight = await api
+      .options("/api/events/1")
+      .set("Origin", origin)
+      .set("Access-Control-Request-Method", "PUT")
+      .set("Access-Control-Request-Headers", "Authorization, Content-Type")
+      .expect(204)
+      .expect("Access-Control-Allow-Origin", "*")
+      .expect("Access-Control-Allow-Methods", /PUT/)
+      .expect("Access-Control-Allow-Headers", /Authorization/i);
+    expect(
+      preflight.headers["access-control-allow-credentials"],
+    ).toBeUndefined();
+    await api
+      .get("/api/events")
+      .set("Origin", origin)
+      .expect(401)
+      .expect("Access-Control-Allow-Origin", "*");
+    await api
+      .get("/api/events")
+      .set("Origin", origin)
+      .set("Authorization", a)
+      .expect(200)
+      .expect("Access-Control-Allow-Origin", "*");
+  }
 });
