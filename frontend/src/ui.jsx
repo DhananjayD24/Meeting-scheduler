@@ -29,7 +29,7 @@ export function Brand() {
   return (
     <div className="brand">
       <CalendarDays />
-      Tempo
+      Meet Scheduler
     </div>
   );
 }

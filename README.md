@@ -1,4 +1,4 @@
-# Tempo meeting scheduler
+# Meet Scheduler
 
 Hosts publish recurring weekly hours and meeting links. Guests choose a local date, time and contact details without signing in. Hosts can pause links, change time zones, review history and cancel upcoming meetings.
 
@@ -12,7 +12,7 @@ docker compose up -d --build --wait
 docker compose exec backend npm run seed
 ```
 
-PowerShell also accepts `Copy-Item .env.example .env`. Allow time for image downloads on the first run. Open [Tempo](http://localhost:8080), [Mira's intro call](http://localhost:8080/book/mira/intro) or [API health](http://localhost:8080/api/health).
+PowerShell also accepts `Copy-Item .env.example .env`. Allow time for image downloads on the first run. Open [Meet Scheduler](http://localhost:8080), [Mira's intro call](http://localhost:8080/book/mira/intro) or [API health](http://localhost:8080/api/health).
 
 Sign in as **mira@example.test** with the random password printed once by the first seed command. Save it locally. The seed adds Monday–Friday 09:00–12:00 and 14:00–17:00 in Asia/Kolkata and two meeting types. Rerunning leaves an existing mira account unchanged. If you lose the password, register a fresh account and add hours and a meeting type. Only fictional data belongs in this demo.
 

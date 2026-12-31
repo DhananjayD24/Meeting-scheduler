@@ -100,7 +100,7 @@ button.primary:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 23px;
+  font-size: 18px;
   font-weight: 730;
   letter-spacing: -0.055em;
 }

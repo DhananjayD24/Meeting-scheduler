@@ -16,7 +16,7 @@ const pages = [
 export default function Dashboard() {
   const { user, logout } = useAuth();
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[230px_1fr]">
+    <div className="min-h-screen md:grid md:grid-cols-[268px_1fr]">
       <aside className="flex flex-col gap-6 border-r border-gray-200 bg-white p-5">
         <div className="row justify-between">
           <Brand />

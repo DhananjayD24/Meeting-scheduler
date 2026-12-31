@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { DateTime } from "luxon";
 import { fileURLToPath } from "node:url";
-const project = "tempo-test-" + randomUUID();
+const project = "meet-scheduler-test-" + randomUUID();
 const compose = (...args) =>
   execFileSync(
     "docker",
