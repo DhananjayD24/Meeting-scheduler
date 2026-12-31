@@ -3,7 +3,14 @@ import { api, cache, useRead, useSave } from "./api";
 import { Brand, Zone, local, State } from "./ui";
 export const Auth = createContext(null);
 export function Session({ children }) {
-  const [signed, set] = useState(!!sessionStorage.token);
+  const [signed, set] = useState(() => {
+    const token = sessionStorage.getItem("token");
+    if (token === "undefined" || token === "null") {
+      sessionStorage.removeItem("token");
+      return false;
+    }
+    return !!token;
+  });
   const me = useRead("/me", undefined, { enabled: signed });
   const logout = useSave(
     () => api.post("/auth/logout"),

@@ -36,7 +36,50 @@ test("host shares a link, guest books, stale guest recovers and cancellation res
     });
     const button = (p, name) => p.getByRole("button", { name, exact: true });
     const click = (name, p = host) => button(p, name).click();
+    const errors = [];
+    host.on("pageerror", (e) => errors.push(e.message));
+    await host.route(
+      "**/api/health",
+      (route) => route.fulfill({ status: 404 }),
+      { times: 1 },
+    );
+    await host.route(
+      "**/api/auth/login",
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "text/html",
+          body: "<!doctype html><html></html>",
+        }),
+      { times: 1 },
+    );
+    await host.route(
+      "**/api/auth/login",
+      (route) =>
+        route.fulfill({
+          status: 404,
+          json: { error: { code: "NOT_FOUND", message: "Not Found" } },
+        }),
+      { times: 1 },
+    );
     await host.goto(url);
+    await host.getByLabel("Email").fill("demo@example.test");
+    await host.getByLabel("Password").fill(randomUUID());
+    await click("Sign in");
+    await expect(host.getByText(/Unexpected API response/)).toBeVisible();
+    expect(
+      await host.evaluate(() => sessionStorage.getItem("token")),
+    ).toBeNull();
+    await host.reload();
+    await host.getByLabel("Email").fill("demo@example.test");
+    await host.getByLabel("Password").fill(randomUUID());
+    await click("Sign in");
+    await expect(host.getByText(/Unexpected API response/)).toBeVisible();
+    await expect(
+      host.getByRole("heading", { name: "Welcome back" }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+    await host.reload();
     await click("Create an account");
     await host.getByLabel("Username").fill("host");
     await host.getByLabel("Email").fill("host@example.test");

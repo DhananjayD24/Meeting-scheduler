@@ -63,6 +63,12 @@ If startup fails, run `docker compose ps -a` and `docker compose logs --tail 40 
 
 The API accepts browser requests from any origin. Separate frontends can use `http://localhost:8080/api` on the same machine. Send the host JWT in the `Authorization: Bearer <token>` header. Cross-origin cookies are disabled.
 
+### Hosting the frontend separately
+
+For this Vercel deployment, use `frontend` as the project root. The [routing configuration](frontend/vercel.json) forwards `/api/*` to the Express service on Render and serves React for direct dashboard and booking links. Leave `VITE_API_URL` unset to use that proxy. If you fork the project, change the proxy destination to your own API before deploying.
+
+With Docker Compose, leave `VITE_API_URL` unset. The frontend uses the built-in `/api` proxy. For a standalone Vite deployment, set `VITE_API_URL` in the frontend build environment to the public backend address, for example `https://api.example.com/api`, then rebuild and redeploy the frontend. The health check and sign-in use the same address. Verify that `/api/health` returns JSON from the API. An HTML page there means the request reached a website fallback.
+
 ## Tech stack
 
 | Tools | How they're used |
