@@ -1,0 +1,12 @@
+# Use with docker-compose.yml. Never start or migrate the bundled database.
+services:
+  db:
+    profiles: [isolated]
+  backend:
+    depends_on: !reset {}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      SUPABASE_POOLER_HOST: ${SUPABASE_POOLER_HOST:-}
+    command: ["node", "src/pooler.js"]
+  frontend:
+    ports: !override ["127.0.0.1:8081:80"]

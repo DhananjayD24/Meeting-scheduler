@@ -14,6 +14,16 @@ npm start
 
 Open [Meet Scheduler](http://localhost:8080). One loopback-only Node process serves the React build and the API. Sign in again after restarting. The local server requires TLS and uses a fresh signing key each time. It never seeds, copies accounts or runs migrations on startup. If you choose the deployed database, changes to bookings and accounts affect the live app too.
 
+### Optional Docker frontend and API with Supabase
+
+For Docker networks without IPv6, keep the direct `DATABASE_URL` and set `SUPABASE_POOLER_HOST` in the root `.env` to the session pooler hostname from Supabase Connect. Alternatively, use the complete session pooler URL on port 5432 as `DATABASE_URL`. With Docker Compose 2.24.4 or newer, run
+
+```sh
+docker compose -p scheduler-cloud -f docker-compose.yml -f compose.supabase.yml up -d --build --wait
+```
+
+Open http://localhost:8081. This starts only the frontend and API, with a fresh signing key and no database migrations. Stop them using the same command with `down` in place of `up -d --build --wait`.
+
 ## Alternative for reviewers · isolated Docker stack
 
 Start Docker Desktop, open a terminal in the repository root and run these commands once.
