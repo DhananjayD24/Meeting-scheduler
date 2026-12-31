@@ -8,7 +8,7 @@ Start Docker Desktop and run this from the repository root if your Supabase conn
 docker compose up -d --build --wait
 ```
 
-Open [Meet Scheduler](http://localhost:8080). Docker runs the frontend and API only. Both Docker and `npm start` use Supabase. Changes affect the live app if it uses the same project.
+Open [Meet Scheduler](http://localhost:8080). Docker runs the frontend and API only. The backend reads the root `.env` directly, so a terminal-level `DATABASE_URL` cannot override the project connection. Both Docker and `npm start` use Supabase. Changes affect the live app if it uses the same project.
 
 ### First-time setup
 

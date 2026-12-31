@@ -14,6 +14,7 @@ services:
       timeout: 3s
       retries: 30
   backend:
+    env_file: !reset []
     environment:
       DATABASE_URL: postgresql://postgres@db:5432/meet_scheduler
       SUPABASE_POOLER_HOST: ""

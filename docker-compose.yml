@@ -12,10 +12,10 @@ services:
       retries: 15
   backend:
     build: ./backend
+    # Read project settings directly so a shell DATABASE_URL cannot override them.
+    env_file: [.env]
     environment:
-      DATABASE_URL: ${DATABASE_URL:-}
-      SUPABASE_POOLER_HOST: ${SUPABASE_POOLER_HOST:-}
-      JWT_SECRET: ${JWT_SECRET:-}
+      PORT: "4000"
       PROXY: "1"
       NODE_ENV: production
     command: ["node", "--import", "./src/pooler.js", "src/server.js"]
