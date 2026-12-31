@@ -1,6 +1,20 @@
 # Meet Scheduler
 
-## First run with Docker
+## Run locally with Supabase
+
+Use Node.js 22.16+ and npm. No Docker containers are needed. Keep your existing root `.env`, or copy `.env.example` if you don't have one. Set `DATABASE_URL` to your Supabase PostgreSQL connection string. Use the direct URL on IPv6 or the session pooler on IPv4. Keep database credentials out of the frontend.
+
+From the repository root, run `npm run setup` once to install both packages and generate Prisma Client. For a **new empty database only**, apply the migrations with `node --env-file=.env backend/node_modules/prisma/build/index.js migrate deploy --schema=backend/prisma/schema.prisma`.
+
+If the Docker stack is running, stop it first with `docker compose stop` to release port 8080. Start the local app with
+
+```sh
+npm start
+```
+
+Open [Meet Scheduler](http://localhost:8080). One loopback-only Node process serves the React build and the API. Sign in again after restarting. The local server requires TLS and uses a fresh signing key each time. It never seeds, copies accounts or runs migrations on startup. If you choose the deployed database, changes to bookings and accounts affect the live app too.
+
+## Alternative for reviewers · isolated Docker stack
 
 Start Docker Desktop, open a terminal in the repository root and run these commands once.
 
@@ -13,7 +27,7 @@ In PowerShell, you can use `Copy-Item .env.example .env` for the first command. 
 
 Open [Meet Scheduler](http://localhost:8080). Docker runs PostgreSQL, the Express API and the React app. The API applies database migrations before it starts. You don't need to install Node.js or PostgreSQL separately.
 
-## Starting again
+### Starting Docker again
 
 If you've already built the images, run this from the same folder.
 
@@ -51,12 +65,12 @@ Mira offers a 30-minute intro call and a 45-minute design review on weekdays, 9 
 
 ## What's in .env?
 
-The defaults work for local Docker use. Keep your own `.env` out of Git.
+The defaults work for the isolated Docker setup. Keep your own `.env` out of Git.
 
 | Variable | What it does |
 | --- | --- |
 | `JWT_SECRET` | Signs host login tokens. Leave it blank for Docker to generate a key at startup. Set a random value of at least 32 characters to keep sessions valid across restarts. A shorter value stops the API from starting. |
-| `DATABASE_URL` | Prisma's PostgreSQL connection string. Compose supplies the internal address for the `meet_scheduler` database, so leave this blank. |
+| `DATABASE_URL` | Set this to the Supabase PostgreSQL URL for `npm start`. The isolated Docker stack supplies its own database address. |
 | `PORT` | Express listens on 4000 inside Docker. Open the app on port 8080. |
 
 If startup fails, run `docker compose ps -a` and `docker compose logs --tail 40 backend`.
@@ -85,7 +99,7 @@ With Docker Compose, leave `VITE_API_URL` unset. The frontend uses the built-in 
 
 ## Architecture
 
-Meet Scheduler runs in three containers for the frontend, backend and database. The backend is a modular monolith. One application handles sign-in, host settings, meeting links and bookings, and stores the data in PostgreSQL.
+The optional Docker stack runs in three containers for the frontend, backend and database. The backend is a modular monolith. One application handles sign-in, host settings, meeting links and bookings, and stores the data in PostgreSQL.
 
 Each link has its own date range and weekly hours. New links default to Monday through Friday, 11 am to 6 pm in the host's time zone, with weekends off. Hosts can change these hours or add multiple intervals per day. Editing a schedule leaves confirmed bookings in place.
 

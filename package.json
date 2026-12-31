@@ -1,0 +1,9 @@
+{
+  "name": "meet-scheduler",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm --prefix backend ci && node backend/node_modules/prisma/build/index.js generate --schema=backend/prisma/schema.prisma && npm --prefix frontend ci",
+    "start": "npm --prefix frontend run build && node --env-file=.env backend/local.js"
+  }
+}
