@@ -1,102 +1,146 @@
 # Meet Scheduler
 
-Hosts publish recurring weekly hours and meeting links. Guests choose a local date, time and contact details without signing in. Hosts can pause links, change time zones, review history and cancel upcoming meetings.
+## First run with Docker
 
-## Run with Docker
-
-Use Docker Desktop or Docker Engine with Compose v2 and Linux containers. From the repository root run
+Start Docker Desktop, open a terminal in the repository root and run these commands once.
 
 ```sh
 cp .env.example .env
 docker compose up -d --build --wait
+```
+
+In PowerShell, you can use `Copy-Item .env.example .env` for the first command. If you already have a `.env` file, keep it.
+
+Open [Meet Scheduler](http://localhost:8080). Docker runs PostgreSQL, the Express API and the React app. The API applies database migrations before it starts. You don't need to install Node.js or PostgreSQL separately.
+
+## Starting again
+
+If you've already built the images, run this from the same folder.
+
+```sh
+docker compose up -d --wait
+```
+
+Use `docker compose down` to stop the app. Your accounts and meetings stay in the database volume. After pulling code changes, use the first run's build command again.
+
+## Demo host
+
+To try the app without setting up a schedule, run the seed command once.
+
+```sh
 docker compose exec backend npm run seed
 ```
 
-PowerShell also accepts `Copy-Item .env.example .env`. Allow time for image downloads on the first run. Open [Meet Scheduler](http://localhost:8080), [Mira's intro call](http://localhost:8080/book/mira/intro) or [API health](http://localhost:8080/api/health).
-
-Sign in as **mira@example.test** with the random password printed once by the first seed command. Save it locally. The seed adds Monday–Friday 09:00–12:00 and 14:00–17:00 in Asia/Kolkata and two meeting types. Rerunning leaves an existing mira account unchanged. If you lose the password, register a fresh account and add hours and a meeting type. Only fictional data belongs in this demo.
-
-Use **Meeting types → Copy link** and open it in a private window. Choose a future working day. After confirming, check **Bookings → Upcoming**, cancel the meeting and refresh the guest page to see the time again.
-
-`docker compose logs backend` shows migration and startup failures. `docker compose down` stops the stack and keeps its volume. Adding `-v` permanently removes the local database.
-
-## Native development
-
-Use Node 22.16+ in the 22.x line, npm and PostgreSQL 16. Create an empty database and a role that owns it and can install btree_gist. Copy .env.example to .env in the root. Set DATABASE_URL to your PostgreSQL connection string, ORIGIN to http://localhost:5173 and JWT_SECRET to the output of `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
-
-In one terminal from the root run
-
-```sh
-cd backend
-npm ci
-npx prisma generate
-node --env-file=../.env node_modules/prisma/build/index.js migrate deploy
-npm run seed
-npm start
-```
-
-In a second terminal from the root run
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-Open http://localhost:5173. Vite proxies /api to http://127.0.0.1:4000. The native scripts read ../.env. Prisma CLI commands that access PostgreSQL need the explicit environment loading shown above.
-
-| Variable | Purpose |
+| Sign-in field | Value |
 | --- | --- |
-| DATABASE_URL | Native Prisma URL. Compose supplies a separate private URL. |
-| JWT_SECRET | At least 32 characters. Compose generates a fresh key on API start when blank, invalidating previous sessions. |
-| ORIGIN | Allowed browser origin, default http://localhost:8080 in Compose. |
-| PORT | Native Express port, default 4000. Update vite.config.js if changed. |
-| PROXY | Compose sets 1 for the single Nginx hop. Leave unset for direct access. |
+| Email | `mira@example.test` |
+| Password | Copy the password printed after `Demo sign-in` in the terminal. |
 
-## Design and API
+The seed generates a password for your installation. Running it again leaves the existing account unchanged and won't print the password again. If you've lost it, you can register another host.
 
-One Express process handles the scheduling domain. This keeps transactions local and deployment small. Nginx serves the built React application, forwards /api and falls back to index.html for deep links. The API waits for PostgreSQL, applies committed Prisma migrations and checks readiness with SELECT 1.
+Mira offers a 30-minute intro call and a 45-minute design review on weekdays, 9 am–noon and 2–5 pm in Kolkata. Open [Mira's booking link](http://localhost:8080/book/mira/intro) in a private window, choose a weekday and book a call. Back in the host dashboard, open **Bookings → Upcoming**. Cancel the call and refresh the guest page to see the slot reopen.
 
-- backend/src/app.js composes routes, Helmet, CORS, rate limits and centralized errors. server.js owns the listener. Features use Prisma directly for simple operations and separate services for authentication and scheduling.
-- backend/prisma contains schema, migrations and seed. User owns Availability and EventType. Username and email are unique. Event slugs are unique per host. Booking references the host/event pair and snapshots title and actual times so later edits preserve history. A host/start index supports timeline queries.
-- frontend/src contains React Router entry points, Context session state, Axios, TanStack Query, shared controls and host and guest views. Tailwind and Lucide provide layout and icons.
+## What's in .env?
 
-All paths below start with /api. Requests and successful responses use JSON except logout (204). Errors use an error string. Host calls use Authorization with a Bearer token. bcrypt hashes passwords at cost 12. JWTs expire after 12 hours. Logout increments the account version and revokes every session. Tokens live in session storage.
+The defaults work for local Docker use. Keep your own `.env` out of Git.
 
-| Access | Method and path | Purpose |
-| --- | --- | --- |
-| Public | GET /health | Database readiness |
-| Public | POST /auth/register, /auth/login | Create account or sign in |
-| Host | POST /auth/logout | Revoke sessions |
-| Host | GET, PUT /me | Profile and timezone change |
-| Host | GET, PUT /hours | Replace all intervals atomically with an array of weekday, start, end |
-| Host | GET, POST /events · PUT /events/:id | List, create and replace meeting types |
-| Host | GET /bookings?period=upcoming&page=1 | Upcoming, past or cancelled, ten per page |
-| Host | PATCH /bookings/:id/cancel | Release a confirmed future or ongoing reservation |
-| Public | GET /book/:username/:slug | Active meeting details |
-| Public | GET /book/:username/:slug/slots?date=2030-01-07&timezone=Asia%2FKolkata | Start/end pairs as UTC ISO timestamps |
-| Public | POST /book/:username/:slug/bookings | Send name, email, timezone and exact UTC start from the slot response |
+| Variable | What it does |
+| --- | --- |
+| `JWT_SECRET` | Signs host login tokens. Leave it blank for Docker to generate a key at startup. Set a random value of at least 32 characters to keep sessions valid across restarts. A shorter value stops the API from starting. |
+| `ORIGIN` | Browser origin allowed by the API. Defaults to `http://localhost:8080`. |
+| `DATABASE_URL` | Prisma's PostgreSQL connection string. Compose supplies the internal address for the `meet_scheduler` database, so leave this blank. |
+| `PORT` | Express listens on 4000 inside Docker. Open the app on port 8080. |
 
-## Time and contention
+If startup fails, run `docker compose ps -a` and `docker compose logs --tail 40 backend`.
 
-1. Availability uses ISO weekdays (Monday 1 through Sunday 7) and minutes from local midnight. End 1440 means next midnight. Split an overnight shift into two rules. Adjacent rules restart the slot grid. A timezone change reinterprets the weekly wall times. Existing bookings use PostgreSQL timestamptz and stay fixed.
-2. dayRange builds midnight and the start of the next calendar day in the guest IANA zone with Luxon. Adding a day handles 23 and 25 hour days. slots visits every intersecting host date. It walks actual minutes in instant order, converts each to host wall time and groups consecutive minutes under one rule. A missing hour contributes nothing. A repeated hour can yield two starts with distinct offsets. Meetings last real elapsed minutes.
-3. Each full duration produces one candidate. The grid stays anchored even when a candidate is busy. Only starts inside the guest day and strictly after now survive. An end can cross guest midnight. The query includes up to 60 extra minutes for conflicts at that edge. No slot rows are stored. Minute scanning trades some CPU for simple transition handling over a small date window.
-4. book locks the host row and takes a shared lock on the event, rereads the active event, regenerates availability and matches the submitted instant before inserting. The server determines the end. A stale time returns 409. The guest screen reloads slots.
-5. The final invariant lives in migrations/002_guards. btree_gist adds integer equality to GiST. The exclusion constraint rejects equal host IDs with overlapping confirmed tstzrange values. Half-open [start,end) ranges allow touching endpoints. No event ID participates, so different meeting types conflict. Changing status to CANCELLED takes the row out of the constraint and busy query. Use migrate deploy, since schema-only pushes omit custom SQL.
+## Tech stack
 
-## Checks
+| Tools | How they're used |
+| --- | --- |
+| React, Vite, React Router | Build the dashboard and public booking pages and route shared links. |
+| Tailwind CSS, Lucide React | Style forms, calendar controls and navigation. |
+| Axios, TanStack Query, React Context | Send API requests, refresh slots and bookings, and share host session state. |
+| Node.js, Express, Zod | Serve the REST API and validate requests. |
+| bcrypt, JWT | Hash passwords and authenticate hosts. Guests can book without an account. |
+| PostgreSQL, Prisma | Store schedules and reservations, run migrations and enforce booking constraints. |
+| Luxon, Intl | Calculate local dates, detect the browser's time zone and display meeting times. |
+| Docker Compose, Nginx | Start the services, serve the frontend and forward API requests. |
+| Vitest, Supertest, Playwright | Test scheduling rules, API behavior and the browser booking flow. |
 
-After npm ci in each package, run `npm run lint` in both and `npm run build` in frontend. From backend run `npx prisma generate` and `npm test`. Vitest and Supertest start a disposable postgres:16 container on a random loopback port and override DATABASE_URL before importing the app. Docker must be running. For just the pure engine run `npm test -- tests/slots.test.js`.
+## Architecture
 
-From frontend run `npx playwright install chromium` and `npx playwright test e2e`. Use Compose 2.24.4+ for the test port override. The browser test creates a unique Compose project with its own volume and removes it on completion. Set BROWSER_CHANNEL=chrome to use installed Chrome instead.
+The backend is a modular monolith. Authentication, users, availability, meeting types and bookings live in separate modules under [backend/src](backend/src). They share one Express process and one database, so checking availability and saving a booking can happen in a single transaction.
 
-## Scope and deployment limits
+```text
+Browser → Nginx on localhost:8080
+          ├── /       → React app
+          └── /api/*  → Express → Prisma → PostgreSQL
+```
 
-- Local review configuration only. PostgreSQL trusts the isolated storage network and has no published port. Use a restricted database role, password authentication, TLS and managed signing secrets before external deployment. Rate limits are per process. Only Nginx binds to loopback.
-- The public calendar queries one selected date at a time. It does not mark fully booked days in advance. Rules have minute precision, no holidays or overrides, and support 15, 30, 45 or 60 minutes. Host username doubles as the public name.
-- Confirmation is on screen. There are no emails, calendar integrations, password recovery, guest cancellation or rescheduling. The host can cancel. Availability and event changes apply to new bookings only.
+The [frontend](frontend/src) separates the host dashboard from the guest booking flow. Both use the same API client. The API checks ownership before a host can edit a meeting type or cancel a booking.
+
+## How a meeting gets booked
+
+A host shares a link like `/book/mira/intro`. All of that host's meeting types use the same weekly hours and booking history.
+
+1. The [slot generator](backend/src/availability/slots.js) reads the host's hours and the meeting duration. It calculates slots on demand, skipping past times, incomplete intervals and confirmed bookings.
+2. The guest sends their name, email, time zone and selected start time. The [booking service](backend/src/bookings/service.js) locks the host row in a transaction, reads the current meeting type and checks the slot again. The server calculates the end time.
+3. If two guests compete for the same time, one gets the booking. The other gets HTTP 409 and a refreshed list of times.
+4. Cancellation keeps the booking in the host's history. Its time becomes available again if it still fits the schedule.
+
+For example, a confirmed 10:00–10:30 intro call blocks a 10:15 design review. A meeting starting at 10:30 is fine. The [PostgreSQL exclusion constraint](backend/prisma/migrations/002_guards/migration.sql) enforces this across meeting types by comparing the host ID and confirmed time ranges. Each range includes its start and excludes its end.
+
+## Database schema
+
+The [Prisma schema](backend/prisma/schema.prisma) has four tables.
+
+| Table | What's stored |
+| --- | --- |
+| User | Unique username and email, password hash, host time zone and session version. |
+| Availability | One weekly interval per row, linked to a host. Monday is day 1. Start and end are minutes from midnight. |
+| EventType | Host, title, description, duration, active status and a link slug unique to that host. |
+| Booking | Host and event IDs, meeting title at booking time, guest details, time zone, start, end and confirmed or cancelled status. |
+
+One host can have several intervals on the same day and several meeting types. A combined foreign key ensures each booking belongs to the host who owns the meeting type.
+
+## Time zones and daylight saving
+
+The guest page detects the browser's time zone through `Intl` and lets the guest change it. The app uses IANA names such as `Asia/Kolkata`, `Europe/London` and `America/New_York`. The available list depends on the browser's time zone data. The API validates the selected zone with Luxon.
+
+Weekly hours follow the host's local clock. Confirmed meetings use PostgreSQL `timestamptz` and travel through the API as UTC timestamps. Changing the host's time zone changes how future availability is calculated. Existing meetings keep their original instant.
+
+A Monday in Los Angeles can include Tuesday morning in Tokyo. To cover both dates, the backend converts the guest's local midnight and the next midnight into UTC and checks every host date in that interval. A meeting that crosses midnight appears on the guest's start date.
+
+On a daylight saving change, a day can last 23 or 25 hours. The generator walks elapsed minutes, skips missing clock times and includes both occurrences of a repeated hour. The time buttons show UTC offsets so guests can tell them apart.
+
+## Tests
+
+Docker runs the app on its own. To run the automated checks from the source tree, use Node.js 22.16+ and npm with Docker running.
+
+- In `backend`, run `npm ci`, `npx prisma generate`, `npm run lint` and `npm test`. API tests create a temporary PostgreSQL container.
+- In `frontend`, run `npm ci`, `npm run lint` and `npm run build`. For the browser test, run `npx playwright install chromium` followed by `npx playwright test e2e`. It uses a separate Compose project and requires Compose 2.24.4 or later.
+
+## Current limits
+
+Availability repeats weekly. There are no holiday overrides, calendar integrations or confirmation emails. Guests see confirmation on screen. The Docker setup is for local review. PostgreSQL trusts its private Docker network and has no published port.
 
 ## AI tool usage
 
-OpenAI Codex was used throughout development for React components, responsive Tailwind layouts, calendar and slot selection, forms, loading and error states, confirmation, accessibility, component reuse and API integration. It also assisted with Express modules, Prisma migrations, scheduling logic, timezone debugging, automated tests, Docker configuration and this README. The implementation started in an empty repository from the assignment brief. No starter template, tutorial or external repository was used.
+I chose the modular monolith, the feature-based project structure and the rules for handling time zones and overlapping bookings. I used OpenAI Codex to turn those requirements into working code, debug edge cases and test the complete booking flow. I started with an empty repository and the assignment brief. I didn't use a starter template, tutorial or external repository.
+
+### Frontend
+
+- Built responsive layouts for the host dashboard and guest booking page.
+- Implemented the calendar, time zone selector and available time buttons.
+- Created forms for meeting types and multiple availability intervals per day.
+- Connected React components to the API using Axios and TanStack Query.
+- Added loading states, conflict messages and the booking confirmation screen.
+
+### Backend
+
+- Implemented Express routes, Zod validation and JWT authentication.
+- Wrote the Luxon slot generation code and handled daylight saving edge cases.
+- Implemented the booking transaction and PostgreSQL overlap constraint.
+- Wrote tests for concurrent requests, cancellation, ownership and time zone conversion.
+
+Codex also helped with Docker configuration, browser testing and this README.
