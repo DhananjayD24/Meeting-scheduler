@@ -124,3 +124,54 @@ it("rejects forged durations", async () => {
     })
     .expect(400);
 });
+it("admits just one overlapping request across types and releases it on cancellation", async () => {
+  const timezone = "Asia/Kolkata";
+  const slots = async () =>
+    (
+      await api
+        .get(link + "intro/slots")
+        .query({ date, timezone })
+        .expect(200)
+    ).body;
+  const original = await slots();
+  expect(original).toHaveLength(4);
+  const reserve = (slug, start) =>
+    api
+      .post(link + slug + "/bookings")
+      .send({ name: "Guest", email: "guest@example.test", timezone, start });
+  await reserve("intro", date + "T10:11:00Z").expect(409);
+  const results = await Promise.all([
+    reserve("intro", original[1].start),
+    reserve("long", original[0].start),
+  ]);
+  expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+  expect(await slots()).not.toContainEqual(original[1]);
+  const [row] = (
+    await api.get("/api/bookings").set("Authorization", a).expect(200)
+  ).body;
+  const { hostId, eventId, title, name, email } = row;
+  await expect(
+    db.booking.create({
+      data: {
+        hostId,
+        eventId,
+        title,
+        name,
+        email,
+        timezone,
+        start: new Date(original[1].start),
+        end: new Date(original[1].end),
+      },
+    }),
+  ).rejects.toThrow(/host_no_overlap/);
+  const cancel = "/api/bookings/" + row.id + "/cancel";
+  await api.patch(cancel).set("Authorization", b).expect(404);
+  await api.patch(cancel).set("Authorization", a).expect(200);
+  expect(await slots()).toEqual(original);
+  await reserve("intro", original[1].start).expect(201);
+  await reserve("intro", original[2].start).expect(201);
+});
+it("revokes a signed token after logout", async () => {
+  await api.post("/api/auth/logout").set("Authorization", b).expect(204);
+  await api.get("/api/me").set("Authorization", b).expect(401);
+});
