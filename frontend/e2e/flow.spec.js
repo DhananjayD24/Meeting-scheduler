@@ -9,6 +9,8 @@ const compose = (...args) =>
     "docker",
     [
       "compose",
+      "--env-file",
+      ".env.example",
       "-p",
       project,
       "-f",

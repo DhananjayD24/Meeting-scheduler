@@ -1,51 +1,25 @@
 # Meet Scheduler
 
-## Run locally with Supabase
+## Start with Docker and Supabase
 
-Use Node.js 22.16+ and npm. No Docker containers are needed. Keep your existing root `.env`, or copy `.env.example` if you don't have one. Set `DATABASE_URL` to your Supabase PostgreSQL connection string. Use the direct URL on IPv6 or the session pooler on IPv4. Keep database credentials out of the frontend.
-
-From the repository root, run `npm run setup` once to install both packages and generate Prisma Client. For a **new empty database only**, apply the migrations with `node --env-file=.env backend/node_modules/prisma/build/index.js migrate deploy --schema=backend/prisma/schema.prisma`.
-
-If the Docker stack is running, stop it first with `docker compose stop` to release port 8080. Start the local app with
+Start Docker Desktop and run this from the repository root if your Supabase connection is already in `.env`.
 
 ```sh
-npm start
-```
-
-Open [Meet Scheduler](http://localhost:8080). One loopback-only Node process serves the React build and the API. Sign in again after restarting. The local server requires TLS and uses a fresh signing key each time. It never seeds, copies accounts or runs migrations on startup. If you choose the deployed database, changes to bookings and accounts affect the live app too.
-
-### Optional Docker frontend and API with Supabase
-
-For Docker networks without IPv6, keep the direct `DATABASE_URL` and set `SUPABASE_POOLER_HOST` in the root `.env` to the session pooler hostname from Supabase Connect. Alternatively, use the complete session pooler URL on port 5432 as `DATABASE_URL`. With Docker Compose 2.24.4 or newer, run
-
-```sh
-docker compose -p scheduler-cloud -f docker-compose.yml -f compose.supabase.yml up -d --build --wait
-```
-
-Open http://localhost:8081. This starts only the frontend and API, with a fresh signing key and no database migrations. Stop them using the same command with `down` in place of `up -d --build --wait`.
-
-## Alternative for reviewers · isolated Docker stack
-
-Start Docker Desktop, open a terminal in the repository root and run these commands once.
-
-```sh
-cp .env.example .env
 docker compose up -d --build --wait
 ```
 
-In PowerShell, you can use `Copy-Item .env.example .env` for the first command. If you already have a `.env` file, keep it.
+Open [Meet Scheduler](http://localhost:8080). Docker runs the frontend and API only. Both Docker and `npm start` use Supabase. Changes affect the live app if it uses the same project.
 
-Open [Meet Scheduler](http://localhost:8080). Docker runs PostgreSQL, the Express API and the React app. The API applies database migrations before it starts. You don't need to install Node.js or PostgreSQL separately.
+### First-time setup
 
-### Starting Docker again
+1. Copy `.env.example` to `.env` if you don't already have one.
+2. In Supabase Connect, copy the **Session pooler** PostgreSQL URL on port 5432 into `DATABASE_URL`. Alternatively, use your direct URL and set `SUPABASE_POOLER_HOST` to the session pooler hostname. Use a URL-encoded database password.
+3. Only for a new, empty project, run `docker compose run --rm --build backend node --import ./src/pooler.js node_modules/prisma/build/index.js migrate deploy`. Startup does not change the schema or seed a shared database.
+4. Run the startup command above. Use `docker compose down` to stop the app and `docker compose up -d --wait` to restart without rebuilding.
 
-If you've already built the images, run this from the same folder.
+### Without Docker
 
-```sh
-docker compose up -d --wait
-```
-
-Use `docker compose down` to stop the app. Your accounts and meetings stay in the database volume. After pulling code changes, use the first run's build command again.
+With Node.js 22.16+ and npm, run `npm run setup` once, then `npm start`. Both startup methods use port 8080, so stop one before starting the other. The native server uses a fresh signing key on each restart.
 
 ## Demo host
 
@@ -61,7 +35,7 @@ This account lives in the database used for the walkthrough. On a fresh installa
 To try the app without setting up a schedule, run the seed command once.
 
 ```sh
-docker compose exec backend npm run seed
+docker compose exec backend node --import ./src/pooler.js prisma/seed.js
 ```
 
 | Sign-in field | Value |
@@ -75,12 +49,13 @@ Mira offers a 30-minute intro call and a 45-minute design review on weekdays, 9 
 
 ## What's in .env?
 
-The defaults work for the isolated Docker setup. Keep your own `.env` out of Git.
+Keep your own `.env` out of Git.
 
 | Variable | What it does |
 | --- | --- |
 | `JWT_SECRET` | Signs host login tokens. Leave it blank for Docker to generate a key at startup. Set a random value of at least 32 characters to keep sessions valid across restarts. A shorter value stops the API from starting. |
-| `DATABASE_URL` | Set this to the Supabase PostgreSQL URL for `npm start`. The isolated Docker stack supplies its own database address. |
+| `DATABASE_URL` | Supabase PostgreSQL connection used by Docker and Node. |
+| `SUPABASE_POOLER_HOST` | Session pooler hostname for Docker when using a direct URL. |
 | `PORT` | Express listens on 4000 inside Docker. Open the app on port 8080. |
 
 If startup fails, run `docker compose ps -a` and `docker compose logs --tail 40 backend`.
@@ -109,7 +84,7 @@ With Docker Compose, leave `VITE_API_URL` unset. The frontend uses the built-in 
 
 ## Architecture
 
-The optional Docker stack runs in three containers for the frontend, backend and database. The backend is a modular monolith. One application handles sign-in, host settings, meeting links and bookings, and stores the data in PostgreSQL.
+The frontend and backend run in two containers. Supabase hosts PostgreSQL. The backend is a modular monolith. One application handles sign-in, host settings, meeting links and bookings, and stores the data in PostgreSQL.
 
 Each link has its own date range and weekly hours. New links default to Monday through Friday, 11 am to 6 pm in the host's time zone, with weekends off. Hosts can change these hours or add multiple intervals per day. Editing a schedule leaves confirmed bookings in place.
 
@@ -142,8 +117,8 @@ flowchart TD
         E --> PR
         L --> PR
     end
-    PR <-->|SQL and transactions| DB[(PostgreSQL)]
-    DB --- Vol[Persistent Docker volume]
+    PR <-->|SQL and transactions| DB[(Supabase PostgreSQL)]
+
 ```
 
 The backend checks that hosts own the links and bookings they manage. Guests can view times and book through an active link without signing in.

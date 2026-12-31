@@ -1,3 +1,24 @@
+# Disposable test database. Never run browser tests against the configured Supabase project.
 services:
   frontend:
     ports: !override ["127.0.0.1::80"]
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: meet_scheduler
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "meet_scheduler", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  backend:
+    environment:
+      DATABASE_URL: postgresql://postgres@db:5432/meet_scheduler
+      SUPABASE_POOLER_HOST: ""
+      JWT_SECRET: ""
+    command: ["sh", "-ec", "export JWT_SECRET=$$(openssl rand -hex 32); npx prisma migrate deploy; exec node src/server.js"]
+    depends_on:
+      db:
+        condition: service_healthy
