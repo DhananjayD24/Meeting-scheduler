@@ -6,7 +6,7 @@ import { db, env, errors } from "./core.js";
 import { auth } from "./auth/routes.js";
 import { protect } from "./auth/service.js";
 import { users } from "./users/routes.js";
-import { availability } from "./availability/routes.js";
+
 import { events } from "./events/routes.js";
 import { bookings, guest } from "./bookings/routes.js";
 export const app = express();
@@ -33,7 +33,7 @@ app.get("/api/health", async (req, res) => {
 app.use("/api/auth", limit(20), auth);
 app.use("/api/book/:username/:slug", limit(120), guest);
 app.use("/api/me", protect, users);
-app.use("/api/hours", protect, availability);
+
 app.use("/api/events", protect, events);
 app.use("/api/bookings", protect, bookings);
 app.use((req, res) => res.status(404).json({ error: "Not found" }));

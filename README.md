@@ -130,12 +130,12 @@ sequenceDiagram
     DB-->>API: Host and session version
     API-->>UI: Public profile and signed JWT
     Note over UI,API: Axios attaches the token to host requests
-    H->>UI: Choose time zone and weekly hours
-    UI->>API: PUT /api/me and PUT /api/hours
-    API->>DB: Update profile and replace weekly intervals
-    H->>UI: Enter title, slug, duration and date range
+    H->>UI: Choose host time zone
+    UI->>API: PUT /api/me
+    API->>DB: Update host time zone
+    H->>UI: Choose title, slug, duration, dates and weekly hours
     UI->>API: POST /api/events
-    API->>DB: Save meeting type under authenticated host
+    API->>DB: Save meeting type and its hours together
     DB-->>API: Saved event
     API-->>UI: 201 Created
     UI-->>H: Copy /book/username/slug
@@ -145,7 +145,9 @@ sequenceDiagram
     API-->>UI: 204, clear local session
 ```
 
-In **Meeting types → New meeting type**, choose **From date** and **To date**. Both dates count in the host's time zone. For a one-day meeting link, choose the same date twice. The dates control which days guests can book. **Availability** controls which hours they can book on those days.
+In **Meeting types → New meeting type**, choose **From date** and **To date**. Both dates count in the host's time zone. For a one-day meeting link, choose the same date twice. Each link has its own **Weekly availability** inside this form. New links start with Monday–Friday, 11 am–6 pm, and weekends off. Check a day to enable it, change the times or use **+** for a second interval. Uncheck a day to close it.
+
+For example, you can offer weekday intro calls and Saturday reviews. If the schedules overlap, booking one link still blocks that time on every other link owned by the same host. Existing links inherit a copy of the host's previous hours when the database is upgraded.
 
 Editing a link changes future slot searches. Existing bookings keep their original times. Links created before date ranges were introduced stay unrestricted until edited.
 
@@ -160,7 +162,7 @@ flowchart TD
     Pick --> Range[Luxon converts local day boundaries to UTC]
     Range --> Dates[Find all host dates overlapping that UTC window]
     Dates --> Filter[Keep host dates inside the event date range]
-    Hours[Weekly hours and event duration] --> Grid
+    Hours[This link’s weekly hours and duration] --> Grid
     Filter --> Grid[Generate complete slots in each interval]
     Busy[Confirmed bookings across all host links] --> Exclude
     Grid --> Exclude[Remove past, busy and out-of-day starts]
@@ -229,7 +231,7 @@ For example, a confirmed 10:00–10:30 intro call blocks a 10:15 design review. 
 ```mermaid
 erDiagram
     direction LR
-    User ||--o{ Availability : schedules
+    EventType ||--o{ Availability : schedules
     User ||--o{ EventType : owns
     EventType ||--o{ Booking : receives
     User {
@@ -243,7 +245,7 @@ erDiagram
     }
     Availability {
         int id PK
-        int hostId FK
+        int eventId FK
         int weekday
         int start
         int end
@@ -279,11 +281,11 @@ The [Prisma schema](backend/prisma/schema.prisma) has four tables.
 | Table | What's stored |
 | --- | --- |
 | User | Unique username and email, password hash, host time zone and session version. |
-| Availability | One weekly interval per row, linked to a host. Monday is day 1. Start and end are minutes from midnight. |
+| Availability | One weekly interval per row, linked to a meeting type. Monday is day 1. Start and end are minutes from midnight. |
 | EventType | Host, title, description, duration, inclusive date range, active status and a link slug unique to that host. |
 | Booking | Host and event IDs, meeting title at booking time, guest details, time zone, start, end and confirmed or cancelled status. |
 
-One host can have several intervals on the same day and several meeting types. A combined foreign key ensures each booking belongs to the host who owns the meeting type.
+Each meeting type can have several intervals on the same day. A combined foreign key ensures each booking belongs to the host who owns the meeting type.
 
 ## Time zones and daylight saving
 

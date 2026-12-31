@@ -15,14 +15,16 @@ const registration = (username) => ({
   password,
 });
 const link = "/api/book/alex/";
+const hours = [{ weekday: 1, start: 600, end: 720 }];
 const event = {
+  hours,
   fromDate: date,
   toDate: date,
   title: "Intro",
   slug: "intro",
   duration: 30,
 };
-const hours = [{ weekday: 1, start: 600, end: 720 }];
+
 beforeAll(async () => {
   const key = randomUUID();
   container = docker(
@@ -74,7 +76,7 @@ beforeAll(async () => {
   }
   a = await signup("alex");
   b = await signup("bob");
-  await api.put("/api/hours").set("Authorization", a).send(hours).expect(200);
+
   for (const data of [
     event,
     { ...event, slug: "long", duration: 60 },
@@ -120,6 +122,42 @@ it("blocks out-of-window slots and forged bookings on otherwise open Mondays", a
       .expect(409);
   }
 });
+it("defaults each new link to weekdays 11-18 and edits only its own schedule", async () => {
+  const data = { ...event, slug: "custom", hours: undefined };
+  const { body } = await api
+    .post("/api/events")
+    .set("Authorization", a)
+    .send(data)
+    .expect(201);
+  expect(body.hours).toEqual(
+    [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: 660, end: 1080 })),
+  );
+  const times = async (slug) =>
+    (
+      await api
+        .get(link + slug + "/slots")
+        .query({ date, timezone: "UTC" })
+        .expect(200)
+    ).body;
+  expect(await times("custom")).toHaveLength(14);
+  const update = (hours) =>
+    api
+      .put("/api/events/" + body.id)
+      .set("Authorization", a)
+      .send({ ...data, hours })
+      .expect(200);
+  await update([
+    { weekday: 1, start: 780, end: 810 },
+    { weekday: 1, start: 900, end: 930 },
+  ]);
+  expect((await times("custom")).map((s) => s.start.slice(11, 16))).toEqual([
+    "13:00",
+    "15:00",
+  ]);
+  await update([]);
+  expect(await times("custom")).toHaveLength(0);
+  expect(await times("intro")).toHaveLength(4);
+});
 it("requires authentication", async () => {
   await api.get("/api/events").expect(401);
 });
@@ -133,9 +171,9 @@ it("rejects timezone typos", async () => {
 it("rejects invalid and overlapping hours", async () => {
   for (const end of [599, 600, 630])
     await api
-      .put("/api/hours")
+      .put("/api/events/1")
       .set("Authorization", a)
-      .send([...hours, { weekday: 1, start: 600, end }])
+      .send({ ...event, hours: [...hours, { weekday: 1, start: 600, end }] })
       .expect(400);
 });
 it("scopes event edits to owner", async () => {

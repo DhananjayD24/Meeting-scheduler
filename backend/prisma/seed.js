@@ -1,6 +1,12 @@
 import { PrismaClient } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
+const hours = {
+  create: [1, 2, 3, 4, 5].flatMap((weekday) => [
+    { weekday, start: 540, end: 720 },
+    { weekday, start: 840, end: 1020 },
+  ]),
+};
 const db = new PrismaClient();
 try {
   const password = randomBytes(15).toString("base64url");
@@ -14,22 +20,18 @@ try {
         email: "mira@example.test",
         timezone: "Asia/Kolkata",
         passwordHash: await bcrypt.hash(password, 12),
-        hours: {
-          create: [1, 2, 3, 4, 5].flatMap((weekday) => [
-            { weekday, start: 540, end: 720 },
-            { weekday, start: 840, end: 1020 },
-          ]),
-        },
+
         events: {
           create: [
             {
+              hours,
               title: "Intro call",
               description:
                 "A short conversation to get to know each other and discuss next steps.",
               slug: "intro",
               duration: 30,
             },
-            { title: "Design review", slug: "review", duration: 45 },
+            { hours, title: "Design review", slug: "review", duration: 45 },
           ],
         },
       },

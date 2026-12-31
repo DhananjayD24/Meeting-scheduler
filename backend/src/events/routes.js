@@ -1,12 +1,20 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db, slug, id, fail } from "../core.js";
+import { hours, defaultHours } from "../availability/schema.js";
+const include = {
+  hours: {
+    select: { weekday: true, start: true, end: true },
+    orderBy: [{ weekday: "asc" }, { start: "asc" }],
+  },
+};
 const date = z.iso
   .date()
   .refine((d) => d >= "1970-01-01" && d < "9999-01-01")
   .transform((d) => new Date(d));
 const event = z
   .strictObject({
+    hours: hours.optional(),
     fromDate: date,
     toDate: date,
     title: z.string().trim().min(1).max(100),
@@ -25,24 +33,32 @@ events.get("/", async (req, res) =>
     await db.eventType.findMany({
       where: { hostId: req.user.id },
       orderBy: { id: "asc" },
+      include,
     }),
   ),
 );
-events.post("/", async (req, res) =>
+events.post("/", async (req, res) => {
+  const { hours = defaultHours(), ...fields } = event.parse(req.body);
   res.status(201).json(
     await db.eventType.create({
-      data: { ...event.parse(req.body), hostId: req.user.id },
+      include,
+      data: { ...fields, hostId: req.user.id, hours: { create: hours } },
     }),
-  ),
-);
-events.put("/:id", async (req, res) =>
+  );
+});
+events.put("/:id", async (req, res) => {
+  const { hours, ...fields } = event.parse(req.body);
   res.json(
     await db.eventType.update({
       where: { id: id.parse(req.params.id), hostId: req.user.id },
-      data: event.parse(req.body),
+      include,
+      data: {
+        ...fields,
+        ...(hours ? { hours: { deleteMany: {}, create: hours } } : {}),
+      },
     }),
-  ),
-);
+  );
+});
 export async function resolveEvent(client, params) {
   const found = await client.eventType.findFirst({
     where: {
@@ -51,7 +67,8 @@ export async function resolveEvent(client, params) {
       host: { username: slug.parse(params.username) },
     },
     include: {
-      host: { select: { username: true, timezone: true, hours: true } },
+      ...include,
+      host: { select: { username: true, timezone: true } },
     },
   });
   if (!found) fail(404, "This booking link is unavailable.");

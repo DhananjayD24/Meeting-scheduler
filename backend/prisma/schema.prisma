@@ -8,39 +8,39 @@ datasource db {
 }
 
 model User {
-  id           Int            @id @default(autoincrement())
-  username     String         @unique
-  email        String         @unique
+  id           Int         @id @default(autoincrement())
+  username     String      @unique
+  email        String      @unique
   passwordHash String
   timezone     String
-  version      Int            @default(0)
-  hours        Availability[]
+  version      Int         @default(0)
   events       EventType[]
-  createdAt    DateTime       @default(now()) @db.Timestamptz
+  createdAt    DateTime    @default(now()) @db.Timestamptz
 }
 
 model Availability {
-  id      Int  @id @default(autoincrement())
-  hostId  Int
-  host    User @relation(fields: [hostId], references: [id])
+  id      Int       @id @default(autoincrement())
+  eventId Int
+  event   EventType @relation(fields: [eventId], references: [id])
   weekday Int
   start   Int
   end     Int
 
-  @@unique([hostId, weekday, start])
+  @@unique([eventId, weekday, start])
 }
 
 model EventType {
-  fromDate    DateTime? @db.Date
-  toDate      DateTime? @db.Date
-  id          Int       @id @default(autoincrement())
+  hours       Availability[]
+  fromDate    DateTime?      @db.Date
+  toDate      DateTime?      @db.Date
+  id          Int            @id @default(autoincrement())
   hostId      Int
-  host        User      @relation(fields: [hostId], references: [id])
+  host        User           @relation(fields: [hostId], references: [id])
   title       String
-  description String    @default("")
+  description String         @default("")
   slug        String
   duration    Int
-  active      Boolean   @default(true)
+  active      Boolean        @default(true)
   bookings    Booking[]
 
   @@unique([hostId, slug])

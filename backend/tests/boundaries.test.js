@@ -5,8 +5,8 @@ it("applies inclusive dates in Tokyo even on the previous guest day", () => {
     duration: 30,
     host: {
       timezone: "Asia/Tokyo",
-      hours: [{ weekday: 2, start: 0, end: 60 }],
     },
+    hours: [{ weekday: 2, start: 0, end: 60 }],
     fromDate: new Date("2030-01-08"),
     toDate: new Date("2030-01-08"),
   };
@@ -22,7 +22,8 @@ it("includes both local midnights in Havana", () => {
 it("assigns a crossing meeting only to the guest start day", () => {
   const event = {
     duration: 60,
-    host: { timezone: "UTC", hours: [{ weekday: 1, start: 1080, end: 1140 }] },
+    host: { timezone: "UTC" },
+    hours: [{ weekday: 1, start: 1080, end: 1140 }],
   };
   const day = (date) => slots(event, dayRange(date, "Asia/Kolkata"), [], 0);
   expect(day("2030-01-07")).toEqual([

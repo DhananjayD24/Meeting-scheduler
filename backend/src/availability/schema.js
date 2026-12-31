@@ -1,6 +1,4 @@
-import { Router } from "express";
 import { z } from "zod";
-import { db } from "../core.js";
 export const hours = z
   .array(
     z.strictObject({
@@ -24,21 +22,6 @@ export const hours = z
       ),
     "Each interval must end after it starts and cannot overlap another interval.",
   );
-export const availability = Router();
-availability.get("/", async (req, res) =>
-  res.json(
-    await db.availability.findMany({
-      where: { hostId: req.user.id },
-      select: { weekday: true, start: true, end: true },
-      orderBy: [{ weekday: "asc" }, { start: "asc" }],
-    }),
-  ),
-);
-availability.put("/", async (req, res) => {
-  const rows = hours.parse(req.body);
-  await db.user.update({
-    where: { id: req.user.id },
-    data: { hours: { deleteMany: {}, create: rows } },
-  });
-  res.json(rows);
-});
+
+export const defaultHours = () =>
+  [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: 660, end: 1080 }));

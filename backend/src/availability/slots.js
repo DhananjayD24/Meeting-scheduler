@@ -10,7 +10,7 @@ export function dayRange(date, zone) {
   return [start.toMillis(), midnight(start.plus({ days: 1 })).toMillis()];
 }
 export function slots(
-  { host, duration, fromDate, toDate },
+  { host, hours, duration, fromDate, toDate },
   [from, to],
   busy = [],
   now = Date.now(),
@@ -30,7 +30,7 @@ export function slots(
       day = next;
       continue;
     }
-    const rules = host.hours.filter((r) => r.weekday === day.weekday);
+    const rules = hours.filter((r) => r.weekday === day.weekday);
     // Group consecutive real minutes by wall-clock rule. A repeated hour can
     // produce two distinct starts and a skipped hour contributes no minutes.
     if (rules.length) {

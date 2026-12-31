@@ -1,15 +1,15 @@
 import { NavLink, Routes, Route, Navigate } from "react-router-dom";
-import { Clock, CalendarDays, Layers, Settings2, LogOut } from "lucide-react";
+import { CalendarDays, Layers, Settings2, LogOut } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth";
 import { State, Brand, stamp } from "../ui";
 import { api, useSave, useRead, cache } from "../api";
-import { Hours, Settings } from "./Hours";
+import { Settings } from "./Hours";
 import Events from "./Events";
 const pages = [
   ["events", "Meeting types", Layers, Events],
-  ["hours", "Availability", Clock, Hours],
+
   ["bookings", "Bookings", CalendarDays, Bookings],
   ["settings", "Settings", Settings2, Settings],
 ];

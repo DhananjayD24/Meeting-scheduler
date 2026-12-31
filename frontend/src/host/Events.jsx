@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { api, useRead, useSave } from "../api";
 import { useAuth } from "../auth";
 import { State } from "../ui";
+import { Hours, defaultHours } from "./Hours";
 const blank = {
   fromDate: "",
   toDate: "",
@@ -18,11 +19,30 @@ export default function Events() {
   const events = useRead("/events");
   const [edit, set] = useState(null);
   const save = useSave(
-    ({ title, slug, duration, description, active, id, fromDate, toDate }) =>
+    ({
+      title,
+      slug,
+      duration,
+      description,
+      active,
+      id,
+      fromDate,
+      toDate,
+      hours,
+    }) =>
       api.request({
         url: id ? "/events/" + id : "/events",
         method: id ? "put" : "post",
-        data: { title, slug, duration, description, active, fromDate, toDate },
+        data: {
+          title,
+          slug,
+          duration,
+          description,
+          active,
+          fromDate,
+          toDate,
+          hours,
+        },
       }),
     () => {
       set(null);
@@ -43,14 +63,17 @@ export default function Events() {
     <>
       <div className="row justify-between">
         <h1>Meeting types</h1>
-        <button className="primary" onClick={() => set(blank)}>
+        <button
+          className="primary"
+          onClick={() => set({ ...blank, hours: defaultHours() })}
+        >
           <Plus />
           New meeting type
         </button>
       </div>
       {edit && (
         <form
-          className="panel max-w-xl"
+          className="panel max-w-2xl"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate(edit);
@@ -101,7 +124,7 @@ export default function Events() {
           <fieldset className="grid gap-2">
             <legend className="mb-2 font-semibold">Booking dates</legend>
             <small>
-              Slots follow your weekly hours in {user.timezone}. Both dates are
+              Dates and weekly hours use {user.timezone}. Both dates are
               included.
             </small>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -128,6 +151,7 @@ export default function Events() {
               </label>
             </div>
           </fieldset>
+          <Hours rows={edit.hours} set={(hours) => set({ ...edit, hours })} />
           <label className="row">
             <input
               className="w-auto"
@@ -151,8 +175,8 @@ export default function Events() {
         {(rows) =>
           !rows.length ? (
             <p>
-              Create your first meeting type, then set your availability before
-              sharing a link.
+              Create a meeting type and choose its dates and weekly hours before
+              sharing the link.
             </p>
           ) : (
             <div className="grid gap-5 lg:grid-cols-2">

@@ -13,12 +13,12 @@ function generate(hours, opts = {}) {
     {
       host: {
         timezone: zone,
-        hours: hours.map(([start, end, weekday = 1]) => ({
-          start,
-          end,
-          weekday,
-        })),
       },
+      hours: hours.map(([start, end, weekday = 1]) => ({
+        start,
+        end,
+        weekday,
+      })),
       duration,
     },
     dayRange(date, guest),
