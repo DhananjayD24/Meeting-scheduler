@@ -7,6 +7,16 @@ import { Session } from "./auth";
 import Book from "./guest/Book";
 import Dashboard from "./host/Dashboard";
 import "./style.css";
+
+// Warm the API and its database connection without blocking the first render.
+fetch("/api/health", {
+  cache: "no-store",
+  credentials: "omit",
+  signal: AbortSignal.timeout(10000),
+}).catch(() => {
+  // A failed warm-up should not interrupt real requests.
+});
+
 createRoot(document.getElementById("root")).render(
   <QueryClientProvider client={cache}>
     <BrowserRouter>
