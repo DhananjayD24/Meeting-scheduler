@@ -1,9 +1,13 @@
 import { DateTime } from "luxon";
 const minute = 60000;
+// Some zones turn the clock back to midnight. Always include the first fold.
+function midnight(local) {
+  return DateTime.min(...local.startOf("day").getPossibleOffsets());
+}
 export function dayRange(date, zone) {
-  const start = DateTime.fromISO(date, { zone }).startOf("day");
+  const start = midnight(DateTime.fromISO(date, { zone }));
   if (!start.isValid || start.toISODate() !== date) return null;
-  return [start.toMillis(), start.plus({ days: 1 }).startOf("day").toMillis()];
+  return [start.toMillis(), midnight(start.plus({ days: 1 })).toMillis()];
 }
 export function slots(
   { host, duration },
@@ -12,9 +16,9 @@ export function slots(
   now = Date.now(),
 ) {
   const result = [];
-  let day = DateTime.fromMillis(from, { zone: host.timezone }).startOf("day");
+  let day = midnight(DateTime.fromMillis(from, { zone: host.timezone }));
   while (+day < to) {
-    const next = day.plus({ days: 1 }).startOf("day");
+    const next = midnight(day.plus({ days: 1 }));
     const rules = host.hours.filter((r) => r.weekday === day.weekday);
     // Group consecutive real minutes by wall-clock rule. A repeated hour can
     // produce two distinct starts and a skipped hour contributes no minutes.
