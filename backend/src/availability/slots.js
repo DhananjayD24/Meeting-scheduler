@@ -1,0 +1,47 @@
+import { DateTime } from "luxon";
+const minute = 60000;
+export function dayRange(date, zone) {
+  const start = DateTime.fromISO(date, { zone }).startOf("day");
+  if (!start.isValid || start.toISODate() !== date) return null;
+  return [start.toMillis(), start.plus({ days: 1 }).startOf("day").toMillis()];
+}
+export function slots(
+  { host, duration },
+  [from, to],
+  busy = [],
+  now = Date.now(),
+) {
+  const result = [];
+  let day = DateTime.fromMillis(from, { zone: host.timezone }).startOf("day");
+  while (+day < to) {
+    const next = day.plus({ days: 1 }).startOf("day");
+    const rules = host.hours.filter((r) => r.weekday === day.weekday);
+    // Group consecutive real minutes by wall-clock rule. A repeated hour can
+    // produce two distinct starts and a skipped hour contributes no minutes.
+    if (rules.length) {
+      let previous,
+        count = 0;
+      for (let t = +day; t < +next; t += minute) {
+        const local = DateTime.fromMillis(t, { zone: host.timezone });
+        const clock = local.hour * 60 + local.minute;
+        const rule = rules.find((r) => r.start <= clock && clock < r.end);
+        if (rule !== previous) count = 0;
+        previous = rule;
+        if (!rule || ++count < duration) continue;
+        count = 0;
+        const end = t + minute,
+          start = end - duration * minute;
+        if (
+          start < from ||
+          start >= to ||
+          start <= now ||
+          busy.some((b) => +b.start < end && start < +b.end)
+        )
+          continue;
+        result.push({ start: new Date(start), end: new Date(end) });
+      }
+    }
+    day = next;
+  }
+  return result;
+}
