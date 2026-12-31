@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int            @id @default(autoincrement())
+  username     String         @unique
+  email        String         @unique
+  passwordHash String
+  timezone     String
+  version      Int            @default(0)
+  hours        Availability[]
+  events       EventType[]
+  createdAt    DateTime       @default(now()) @db.Timestamptz
+}
+
+model Availability {
+  id      Int  @id @default(autoincrement())
+  hostId  Int
+  host    User @relation(fields: [hostId], references: [id])
+  weekday Int
+  start   Int
+  end     Int
+
+  @@unique([hostId, weekday, start])
+}
+
+model EventType {
+  id          Int       @id @default(autoincrement())
+  hostId      Int
+  host        User      @relation(fields: [hostId], references: [id])
+  title       String
+  description String    @default("")
+  slug        String
+  duration    Int
+  active      Boolean   @default(true)
+  bookings    Booking[]
+
+  @@unique([hostId, slug])
+  @@unique([hostId, id])
+}
+
+enum Status {
+  CONFIRMED
+  CANCELLED
+}
+
+model Booking {
+  id        Int       @id @default(autoincrement())
+  hostId    Int
+  eventId   Int
+  event     EventType @relation(fields: [hostId, eventId], references: [hostId, id])
+  title     String
+  name      String
+  email     String
+  timezone  String
+  start     DateTime  @db.Timestamptz
+  end       DateTime  @db.Timestamptz
+  status    Status    @default(CONFIRMED)
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  @@index([hostId, start])
+}
