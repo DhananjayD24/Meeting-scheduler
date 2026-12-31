@@ -25,6 +25,15 @@ Use `docker compose down` to stop the app. Your accounts and meetings stay in th
 
 ## Demo host
 
+| Sign-in field | Demo account |
+| --- | --- |
+| Email | `ruchird270@gmail.com` |
+| Password | `12345678` |
+
+This account lives in the database used for the walkthrough. On a fresh installation, select **Create an account** and register those details with a username and time zone. Use this public password only for local demo data.
+
+### Optional sample schedule
+
 To try the app without setting up a schedule, run the seed command once.
 
 ```sh
@@ -69,28 +78,201 @@ If startup fails, run `docker compose ps -a` and `docker compose logs --tail 40 
 
 ## Architecture
 
-The backend is a modular monolith. Authentication, users, availability, meeting types and bookings live in separate modules under [backend/src](backend/src). They share one Express process and one database, so checking availability and saving a booking can happen in a single transaction.
+Meet Scheduler runs in three containers. Nginx serves the React build and forwards API calls to Express. The backend is a modular monolith. Authentication, profile settings, availability, meeting types and bookings live in one Node.js process and share a PostgreSQL database.
 
-```text
-Browser → Nginx on localhost:8080
-          ├── /       → React app
-          └── /api/*  → Express → Prisma → PostgreSQL
+### 1. Follow a request from the browser
+
+```mermaid
+flowchart TD
+    H[Host] --> D[Dashboard]
+    G[Guest] --> C[Public calendar and booking form]
+    subgraph Browser["Browser · React Router"]
+        D --> Q[TanStack Query]
+        C --> Q
+        S[Auth Context and session storage] -->|Host token| A[Axios]
+        Q <-->|Requests and results| A
+    end
+    A <-->|HTTP on port 8080| N[Nginx]
+    N -.->|Static React build| Browser
+    N <-->|/api requests and JSON responses| X
+    subgraph API["Express · port 4000"]
+        X[Helmet, CORS and JSON parser] --> R{Route}
+        R -->|Auth rate limit| L[Register, login and logout]
+        R -->|Verify JWT and session version| P[Host routes]
+        R -->|Public rate limit| B[Guest routes]
+        P --> M[Profile, hours and meeting types]
+        P --> K[Booking history and cancellation]
+        B --> V[Resolve active meeting link]
+        V --> E[Slot generator and booking service]
+        M --> PR[Prisma Client]
+        K --> PR
+        E --> PR
+        L --> PR
+    end
+    PR <-->|SQL and transactions| DB[(PostgreSQL)]
+    DB --- Vol[Persistent Docker volume]
 ```
 
-The [frontend](frontend/src) separates the host dashboard from the guest booking flow. Both use the same API client. The API checks ownership before a host can edit a meeting type or cancel a booking.
+The browser sends requests to one origin. Zod validates request data inside the routes. A shared error handler returns a status code and a message that the UI can display. The health check at `/api/health` runs `SELECT 1` against PostgreSQL.
 
-## How a meeting gets booked
+### 2. How a host creates a link
 
-A host shares a link like `/book/mira/intro`. All of that host's meeting types use the same weekly hours and booking history.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor H as Host
+    participant UI as React dashboard
+    participant API as Express
+    participant DB as PostgreSQL via Prisma
+    H->>UI: Register or sign in
+    UI->>API: POST /api/auth/register or /api/auth/login
+    API->>DB: Store bcrypt hash or look up account
+    DB-->>API: Host and session version
+    API-->>UI: Public profile and signed JWT
+    Note over UI,API: Axios attaches the token to host requests
+    H->>UI: Choose time zone and weekly hours
+    UI->>API: PUT /api/me and PUT /api/hours
+    API->>DB: Update profile and replace weekly intervals
+    H->>UI: Enter title, slug, duration and date range
+    UI->>API: POST /api/events
+    API->>DB: Save meeting type under authenticated host
+    DB-->>API: Saved event
+    API-->>UI: 201 Created
+    UI-->>H: Copy /book/username/slug
+    H->>UI: Sign out
+    UI->>API: POST /api/auth/logout
+    API->>DB: Increment session version
+    API-->>UI: 204, clear local session
+```
 
-1. The [slot generator](backend/src/availability/slots.js) reads the host's hours and the meeting duration. It calculates slots on demand, skipping past times, incomplete intervals and confirmed bookings.
-2. The guest sends their name, email, time zone and selected start time. The [booking service](backend/src/bookings/service.js) locks the host row in a transaction, reads the current meeting type and checks the slot again. The server calculates the end time.
-3. If two guests compete for the same time, one gets the booking. The other gets HTTP 409 and a refreshed list of times.
-4. Cancellation keeps the booking in the host's history. Its time becomes available again if it still fits the schedule.
+In **Meeting types → New meeting type**, choose **From date** and **To date**. Both dates count in the host's time zone. For a one-day meeting link, choose the same date twice. The dates control which days guests can book. **Availability** controls which hours they can book on those days.
+
+Editing a link changes future slot searches. Existing bookings keep their original times. Links created before date ranges were introduced stay unrestricted until edited.
+
+### 3. How the guest calendar gets its times
+
+```mermaid
+flowchart TD
+    Link["Guest opens /book/username/slug"] --> Resolve{Active event?}
+    Resolve -->|No| Missing[Show unavailable link]
+    Resolve -->|Yes| Details[Show host, duration and booking dates]
+    Details --> Pick[Guest chooses a local date and time zone]
+    Pick --> Range[Luxon converts local day boundaries to UTC]
+    Range --> Dates[Find all host dates overlapping that UTC window]
+    Dates --> Filter[Keep host dates inside the event date range]
+    Hours[Weekly hours and event duration] --> Grid
+    Filter --> Grid[Generate complete slots in each interval]
+    Busy[Confirmed bookings across all host links] --> Exclude
+    Grid --> Exclude[Remove past, busy and out-of-day starts]
+    Exclude --> Result{Any slots left?}
+    Result -->|Yes| Show[Return UTC pairs and display local times]
+    Result -->|No| Empty[Offer another date]
+    Empty --> Pick
+```
+
+### 4. What happens when two guests want the same time
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Guest A
+    actor B as Guest B
+    participant API as Booking service
+    participant DB as PostgreSQL
+    A->>API: Confirm a 10 am call
+    API->>DB: Begin transaction and lock host row
+    B->>API: Confirm an overlapping meeting
+    API->>DB: Second transaction waits for the same host
+    API->>DB: Lock event for reading and reload schedule
+    DB-->>API: Current rules and confirmed bookings
+    API->>API: Regenerate slots and verify selected start
+    API->>DB: Insert confirmed booking and commit
+    DB-->>API: Booking saved and host lock released
+    API-->>A: 201 with confirmation details
+    DB-->>API: Second transaction acquires the host lock
+    API->>DB: Read updated bookings
+    API->>API: Requested start now overlaps
+    API->>DB: Roll back second transaction
+    API-->>B: 409 Conflict
+    B->>API: Refresh slots for the selected date
+    API-->>B: Remaining times
+```
+
+### 5. How cancellation reopens a slot
+
+```mermaid
+sequenceDiagram
+    actor H as Host
+    participant UI as Dashboard
+    participant API as Express
+    participant DB as PostgreSQL
+    actor G as Guest
+    H->>UI: Open Upcoming
+    UI->>API: GET /api/bookings
+    API->>DB: Filter by host, status and end time
+    DB-->>API: Page of bookings
+    API-->>UI: Meeting and guest details
+    H->>UI: Confirm cancellation
+    UI->>API: PATCH /api/bookings/id/cancel
+    API->>DB: Update owned, confirmed meeting to CANCELLED
+    DB-->>API: Updated booking
+    API-->>UI: Refresh history and upcoming list
+    G->>API: Request slots again
+    API->>DB: Read only confirmed conflicts
+    API-->>G: Include released time if still valid
+```
 
 For example, a confirmed 10:00–10:30 intro call blocks a 10:15 design review. A meeting starting at 10:30 is fine. The [PostgreSQL exclusion constraint](backend/prisma/migrations/002_guards/migration.sql) enforces this across meeting types by comparing the host ID and confirmed time ranges. Each range includes its start and excludes its end.
 
 ## Database schema
+
+```mermaid
+erDiagram
+    direction LR
+    User ||--o{ Availability : schedules
+    User ||--o{ EventType : owns
+    EventType ||--o{ Booking : receives
+    User {
+        int id PK
+        string username UK
+        string email UK
+        string passwordHash
+        string timezone
+        int version
+        timestamptz createdAt
+    }
+    Availability {
+        int id PK
+        int hostId FK
+        int weekday
+        int start
+        int end
+    }
+    EventType {
+        int id PK
+        int hostId FK
+        string title
+        string slug
+        string description
+        int duration
+        date fromDate
+        date toDate
+        boolean active
+    }
+    Booking {
+        int id PK
+        int hostId FK
+        int eventId FK
+        string title
+        string name
+        string email
+        string timezone
+        timestamptz start
+        timestamptz end
+        string status
+        timestamptz createdAt
+    }
+```
 
 The [Prisma schema](backend/prisma/schema.prisma) has four tables.
 
@@ -98,7 +280,7 @@ The [Prisma schema](backend/prisma/schema.prisma) has four tables.
 | --- | --- |
 | User | Unique username and email, password hash, host time zone and session version. |
 | Availability | One weekly interval per row, linked to a host. Monday is day 1. Start and end are minutes from midnight. |
-| EventType | Host, title, description, duration, active status and a link slug unique to that host. |
+| EventType | Host, title, description, duration, inclusive date range, active status and a link slug unique to that host. |
 | Booking | Host and event IDs, meeting title at booking time, guest details, time zone, start, end and confirmed or cancelled status. |
 
 One host can have several intervals on the same day and several meeting types. A combined foreign key ensures each booking belongs to the host who owns the meeting type.
@@ -112,17 +294,6 @@ Weekly hours follow the host's local clock. Confirmed meetings use PostgreSQL `t
 A Monday in Los Angeles can include Tuesday morning in Tokyo. To cover both dates, the backend converts the guest's local midnight and the next midnight into UTC and checks every host date in that interval. A meeting that crosses midnight appears on the guest's start date.
 
 On a daylight saving change, a day can last 23 or 25 hours. The generator walks elapsed minutes, skips missing clock times and includes both occurrences of a repeated hour. The time buttons show UTC offsets so guests can tell them apart.
-
-## Tests
-
-Docker runs the app on its own. To run the automated checks from the source tree, use Node.js 22.16+ and npm with Docker running.
-
-- In `backend`, run `npm ci`, `npx prisma generate`, `npm run lint` and `npm test`. API tests create a temporary PostgreSQL container.
-- In `frontend`, run `npm ci`, `npm run lint` and `npm run build`. For the browser test, run `npx playwright install chromium` followed by `npx playwright test e2e`. It uses a separate Compose project and requires Compose 2.24.4 or later.
-
-## Current limits
-
-Availability repeats weekly. There are no holiday overrides, calendar integrations or confirmation emails. Guests see confirmation on screen. The Docker setup is for local review. PostgreSQL trusts its private Docker network and has no published port.
 
 ## AI tool usage
 
